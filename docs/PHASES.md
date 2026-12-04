@@ -1,6 +1,6 @@
 # TUAH — Build Phases
 
-ILMUcode: Jom Bina · build week 1–7 Dec 2026 · today: Fri 4 Dec
+ILMUcode: Jom Bina · build week 1–7 Dec 2026 · updated: Sat 5 Dec
 
 **Rule for the whole build:** everything works *without* the ILMU key, using an offline
 "brain" and the browser's own speech. When `ILMU_API_KEY` is added, the same app switches
@@ -24,23 +24,26 @@ to ILMU for chat, speech-to-text, text-to-speech and vision. No code change need
 ## Phase 1 — Tuah voice shell (Fri–Sat) · Claude
 - [x] Animated orb (idle / listen / think / speak), tinted per family member
 - [x] "Hai, siapa tu?" member picker
-- [ ] PIN for parents
+- [x] PIN for parents (first parent sets it; 4–6 digits; per device, 30 days; "Kunci" locks)
 - [x] Hold-to-talk + text box; transcript bubbles
 - [x] Speech without the key: browser speech recognition + browser voice (ms-MY)
 - [x] Offline brain understands common Malay commands and calls the same tools
 
 ## Phase 2 — Skills (Sat 5 Dec) · Claude
-- [ ] **Rumah**: today summary, calendar events, reminders, prayer times (JAKIM e-Solat)
-- [ ] **Tugasan**: chores, points, leaderboard, photo proof (AI check when key exists)
-- [ ] **Dapur**: pantry, low stock, shopping list, recipes from DapurKita
-- [ ] **Cuaca**: MET Malaysia forecast + warnings (data.gov.my, no key needed)
-- [ ] **Alat**: appliances, warranty and service due dates
-- [x] Tools done for chores, pantry, shopping, calendar, appliances, reminders (17 tools)
-- [ ] Tools still to add: weather, prayer times, recipes, photo proof
+- [x] **Rumah** `/rumah`: today, next prayer, weather, events, reminders, what needs attention
+- [x] **Tugasan** `/tugasan`: chores, points, leaderboard, photo proof (AI check when key exists),
+      parents add chores; daily/weekly chores come back by themselves
+- [x] **Dapur** `/dapur`: pantry with +/−, low stock, shopping list, recipe ideas from what is in stock
+      (built-in Malaysian recipe set; no DapurKita source was found, swap in later if there is one)
+- [x] **Cuaca** `/cuaca`: MET Malaysia 7-day forecast + warnings for the family's state (data.gov.my)
+      and today's prayer times (JAKIM e-Solat)
+- [x] **Alat** `/alat`: appliances, warranty and service due dates, "Dah servis"
+- [x] 24 tools: + weather, prayer times, recipes, mark bought, pantry qty, finish reminder;
+      the offline brain understands them too. Photo proof is its own upload (`/api/chores/photo`)
 
 ## Phase 3 — Online (Sat night) · You + Claude
-- [ ] **You:** create a GitHub repo (or let me create it with `gh`)
-- [ ] **You:** create a Supabase project (or approve me creating it) → I run the schema
+- [x] GitHub repo: https://github.com/nazKnow-IT/T.U.A.H (Phases 0–2 pushed)
+- [ ] **You:** create a Supabase project (or approve me creating it) → I run `supabase/schema.sql` (ready)
 - [ ] **You:** import the repo into Vercel → I set env vars and deploy
 - [ ] Live link works on your phone
 
