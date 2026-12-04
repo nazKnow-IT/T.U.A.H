@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+/*
+ * TUAH "Songket Circuit". Night plum ground, gold for actions, holo teal for AI activity.
+ * Each family member has their own colour; the orb is the only thing that moves.
+ */
+:root {
+  color-scheme: dark;
+  --g0: #0e050d;
+  --g1: #170a15;
+  --g2: #22101f;
+  --glow: #41122f;
+  --tx: #f8efe4;
+  --tx2: #c9b7aa;
+  --tx3: #8f7c71;
+  --gold: #e9b949;
+  --gold2: #ffd98a;
+  --holo: #7ef0df;
+  --ok: #6fe3a5;
+  --bad: #ff6b81;
+  --warn: #ffb454;
+  --edge: rgba(255, 225, 180, 0.14);
+  --glass: rgba(255, 236, 210, 0.06);
+}
+
+@theme inline {
+  --color-g0: var(--g0);
+  --color-g1: var(--g1);
+  --color-g2: var(--g2);
+  --color-tx: var(--tx);
+  --color-tx2: var(--tx2);
+  --color-tx3: var(--tx3);
+  --color-gold: var(--gold);
+  --color-gold2: var(--gold2);
+  --color-holo: var(--holo);
+  --color-ok: var(--ok);
+  --color-bad: var(--bad);
+  --color-warn: var(--warn);
+  --color-edge: var(--edge);
+  --color-glass: var(--glass);
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-sora);
+  --font-mono: var(--font-jet);
+}
+
+html { background: var(--g0); }
+
+body {
+  background:
+    radial-gradient(90% 60% at 50% 30%, #3a1230 0%, #1a0918 50%, var(--g0) 85%) fixed;
+  color: var(--tx);
+  font-family: var(--font-inter), system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: clip;
+}
+
+h1, h2, h3 {
+  font-family: var(--font-sora), var(--font-inter), sans-serif;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+button { cursor: pointer; }
+input, textarea { font-size: 16px; }
+
+:focus-visible {
+  outline: 2px solid var(--holo);
+  outline-offset: 2px;
+}
+
+.songket {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36'%3E%3Cpath d='M18 4l7 14-7 14-7-14z' fill='none' stroke='%23e9b949' stroke-opacity='.07'/%3E%3Cpath d='M0 0l4 4M36 0l-4 4M0 36l4-4M36 36l-4-4' stroke='%23e9b949' stroke-opacity='.06'/%3E%3C/svg%3E");
+}
+
+.glass {
+  background: linear-gradient(180deg, rgba(255, 236, 210, 0.075), rgba(255, 236, 210, 0.025));
+  border: 1px solid var(--edge);
+  backdrop-filter: blur(14px);
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.rise { animation: rise 0.25s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rise { animation: none; }
+}

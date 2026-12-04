@@ -1,0 +1,58 @@
+# TUAH — Build Phases
+
+ILMUcode: Jom Bina · build week 1–7 Dec 2026 · today: Fri 4 Dec
+
+**Rule for the whole build:** everything works *without* the ILMU key, using an offline
+"brain" and the browser's own speech. When `ILMU_API_KEY` is added, the same app switches
+to ILMU for chat, speech-to-text, text-to-speech and vision. No code change needed.
+
+| Who | Meaning |
+|---|---|
+| **Claude** | I build it |
+| **You** | Needs you (an account, a key, a real family member) |
+
+---
+
+## Phase 0 — Foundation (Fri 4 Dec) · Claude
+- [x] Next.js 16 + TypeScript + Tailwind 4 app in `tuah-app/`, git repo
+- [x] "Songket Circuit" design tokens (colours, fonts) from the UI page
+- [x] Data layer: local JSON store now, Supabase later (same code)
+- [x] Seed family: Mak, Ayah, Kakak, Adik, Tok
+- [x] **AI switch** `src/lib/ai/`: `offline` brain now → `ilmu` brain when the key exists
+- [x] `/api/status` shows which brain is active
+
+## Phase 1 — Tuah voice shell (Fri–Sat) · Claude
+- [x] Animated orb (idle / listen / think / speak), tinted per family member
+- [x] "Hai, siapa tu?" member picker
+- [ ] PIN for parents
+- [x] Hold-to-talk + text box; transcript bubbles
+- [x] Speech without the key: browser speech recognition + browser voice (ms-MY)
+- [x] Offline brain understands common Malay commands and calls the same tools
+
+## Phase 2 — Skills (Sat 5 Dec) · Claude
+- [ ] **Rumah**: today summary, calendar events, reminders, prayer times (JAKIM e-Solat)
+- [ ] **Tugasan**: chores, points, leaderboard, photo proof (AI check when key exists)
+- [ ] **Dapur**: pantry, low stock, shopping list, recipes from DapurKita
+- [ ] **Cuaca**: MET Malaysia forecast + warnings (data.gov.my, no key needed)
+- [ ] **Alat**: appliances, warranty and service due dates
+- [x] Tools done for chores, pantry, shopping, calendar, appliances, reminders (17 tools)
+- [ ] Tools still to add: weather, prayer times, recipes, photo proof
+
+## Phase 3 — Online (Sat night) · You + Claude
+- [ ] **You:** create a GitHub repo (or let me create it with `gh`)
+- [ ] **You:** create a Supabase project (or approve me creating it) → I run the schema
+- [ ] **You:** import the repo into Vercel → I set env vars and deploy
+- [ ] Live link works on your phone
+
+## Phase 4 — Switch on ILMU (when the key arrives) · You + Claude
+- [ ] **You:** put the key in `.env.local` and Vercel as `ILMU_API_KEY` (never in chat)
+- [ ] **Claude:** test each part: chat + tools (`ilmu-mini-v3.3`), STT (`ilmu-asr-v4.2`),
+      TTS (`ilmu-tts-v2.1`), photo checks (mini), receipt OCR (`ilmu-vision-v1.3`)
+- [ ] Tune the Malay system prompt and pronunciation dictionary
+- [ ] Watch the RM 20 credit (usage log on `/api/status`)
+
+## Phase 5 — Real family + submission (Sun 6 – Mon 7 Dec) · You + Claude
+- [ ] **You:** each family member uses Tuah for a day (this is the "real user" proof)
+- [ ] **Claude:** fix what they hit, polish, README with screenshots
+- [ ] **You:** record the 2-minute demo (script is in the blueprint)
+- [ ] Submit: live link + GitHub repo + video + proof, before **7 Dec 11 PM**
