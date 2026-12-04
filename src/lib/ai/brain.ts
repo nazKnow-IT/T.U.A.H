@@ -1,5 +1,6 @@
 import "server-only";
 import { table } from "../db";
+import { speakerAllowed } from "../auth/pin";
 import { getFamily, getMembers } from "../family";
 import type { Message } from "../types";
 import { brainMode, type BrainMode } from "./config";
@@ -13,7 +14,20 @@ export async function contextFor(memberId: string): Promise<ToolContext | null> 
   const family = await getFamily();
   const members = await getMembers(family.id);
   const speaker = members.find((m) => m.id === memberId);
-  return speaker ? { familyId: family.id, speaker, members } : null;
+  return speaker ? { familyId: family.id, family, speaker, members } : null;
+}
+
+/**
+ * Context for an API call, or the error to return: unknown member (404), or a parent who has
+ * not unlocked with the PIN on this device (401, needPin).
+ */
+export async function guardedContext(memberId: string): Promise<{ ctx: ToolContext } | { error: string; status: number; needPin?: boolean }> {
+  const ctx = await contextFor(memberId);
+  if (!ctx) return { error: "Ahli keluarga tidak dijumpai.", status: 404 };
+  if (!(await speakerAllowed(ctx.family, ctx.speaker))) {
+    return { error: `${ctx.speaker.name}, masukkan PIN ibu bapa dahulu.`, status: 401, needPin: true };
+  }
+  return { ctx };
 }
 
 /** One turn: question in, short spoken answer out. Saves text only, never audio. */

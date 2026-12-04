@@ -6,6 +6,7 @@ export type Family = {
   district: string;
   state: string;
   prayer_zone: string; // JAKIM e-Solat zone, e.g. WLY01
+  parent_pin_hash?: string | null; // "salt:scrypt-hash", set by a parent on first use
   created_at: string;
 };
 
@@ -31,6 +32,7 @@ export type Chore = {
   status: "todo" | "done";
   needs_photo: boolean;
   done_at: string | null;
+  photo_note?: string | null; // what the photo check said, when proof was sent
   created_at: string;
 };
 

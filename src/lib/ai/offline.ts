@@ -35,6 +35,60 @@ export async function offlineBrain(ctx: ToolContext, raw: string): Promise<Reply
     return { reply: "Ini kecemasan. Hubungi 999 sekarang, dan beritahu orang dewasa berdekatan.", tools: [] };
   }
 
+  // Bought something: "dah beli telur dan susu"
+  if (/\b(dah|sudah) (beli|dibeli)\b/.test(t)) {
+    const what = after(text, /\b(beli|dibeli)\b/i);
+    const items = what.split(/,|\bdan\b/i).map((s) => s.trim()).filter(Boolean);
+    if (items.length) {
+      const { tool, out } = await call("mark_bought", { items });
+      const o = out as Row;
+      if (o.ok) return { reply: `Baik, ${list(o.dibeli as string[]).toLowerCase()} ditanda sudah dibeli.`, tools: [tool] };
+    }
+  }
+
+  // Prayer times: "pukul berapa maghrib?", "waktu solat hari ini"
+  if (/\b(solat|sembahyang|azan|subuh|zohor|asar|maghrib|isyak|imsak)\b/.test(t)) {
+    const { tool, out } = await call("get_prayer_times");
+    const o = out as Row;
+    if (o.error) return { reply: String(o.error), tools: [tool] };
+    const waktu = o.waktu as string[];
+    const asked = waktu.find((w) => t.includes(w.split(" ")[0].toLowerCase()));
+    return {
+      reply: asked
+        ? `Waktu ${asked.replace(" ", " hari ini pukul ")}. Seterusnya: ${o.seterusnya}.`
+        : `Waktu solat seterusnya: ${o.seterusnya}. Hari ini: ${list(waktu.filter((w) => !/^(Imsak|Syuruk)/.test(w)))}.`,
+      tools: [tool],
+    };
+  }
+
+  // Weather: "cuaca esok macam mana?", "hujan tak hari ini?"
+  if (/\b(cuaca|hujan|ribut|banjir|ramalan|panas terik)\b/.test(t)) {
+    const esok = /\besok\b/.test(t);
+    const { tool, out } = await call("get_weather", { days: esok ? 2 : 1 });
+    const o = out as Row;
+    if (o.error) return { reply: String(o.error), tools: [tool] };
+    const day = (o.ramalan as Row[])[esok ? 1 : 0];
+    const amaran = o.amaran as string[];
+    if (!day) return { reply: "Ramalan cuaca belum ada untuk hari itu.", tools: [tool] };
+    return {
+      reply: `${esok ? "Esok" : "Hari ini"} di ${o.kawasan}: pagi ${String(day.pagi).toLowerCase()}, petang ${String(day.petang).toLowerCase()}, malam ${String(day.malam).toLowerCase()}. Suhu ${day.suhu}.${amaran.length ? ` Amaran MET: ${amaran[0]}.` : ""}`,
+      tools: [tool],
+    };
+  }
+
+  // Recipes: "nak masak apa malam ni?", "resipi ayam"
+  if (/\b(resipi|masak apa|nak masak|menu|idea masakan)\b/.test(t)) {
+    const query = after(text, /\bresipi\b/i);
+    const { tool, out } = await call("suggest_recipes", { query });
+    const rows = out as { resipi: string; minit: number; bahan_tiada: string[] }[];
+    if (!rows.length) return { reply: "Tuah tiada resipi untuk itu lagi.", tools: [tool] };
+    const top = rows[0];
+    return {
+      reply: `Cuba ${top.resipi.toLowerCase()}, lebih kurang ${top.minit} minit.${top.bahan_tiada.length ? ` Perlu beli: ${list(top.bahan_tiada)}.` : " Semua bahan ada!"}${rows[1] ? ` Atau ${rows[1].resipi.toLowerCase()}.` : ""}`,
+      tools: [tool],
+    };
+  }
+
   // Completed a chore: "dah siap sapu lantai", "saya dah buang sampah"
   if (/\b(dah|sudah|siap|selesai)\b/.test(t) && !/\?$/.test(t)) {
     const { tool, out } = await call("complete_chore", { title: text });
@@ -148,12 +202,20 @@ export async function offlineBrain(ctx: ToolContext, raw: string): Promise<Reply
   // Today summary
   if (/\b(hari ini|harini|ringkasan|apa cerita|apa berita|briefing)\b/.test(t)) {
     const { tool, out } = await call("get_today_summary");
-    const o = out as { tugasan: unknown[]; acara: { tajuk: string }[]; stok_rendah: unknown[]; alat: unknown[] };
+    const o = out as {
+      tugasan: unknown[]; acara: { tajuk: string }[]; stok_rendah: unknown[]; alat: unknown[];
+      cuaca: { ramalan?: { ringkasan: string; suhu: string }[] }; solat: { seterusnya?: string };
+    };
     const bits = [`${o.tugasan.length} tugasan belum siap`];
     if (o.acara.length) bits.push(`acara: ${list(o.acara.map((e) => e.tajuk))}`);
     if (o.stok_rendah.length) bits.push(`${o.stok_rendah.length} barang dapur perlu dibeli`);
     if (o.alat.length) bits.push(`${o.alat.length} alat perlu perhatian`);
-    return { reply: `Hari ini ada ${list(bits)}.`, tools: [tool] };
+    const cuaca = o.cuaca.ramalan?.[0];
+    const extra = [
+      cuaca ? `Cuaca: ${cuaca.ringkasan.toLowerCase()}, ${cuaca.suhu}.` : "",
+      o.solat.seterusnya ? `Solat seterusnya: ${o.solat.seterusnya}.` : "",
+    ].filter(Boolean).join(" ");
+    return { reply: `Hari ini ada ${list(bits)}.${extra ? ` ${extra}` : ""}`, tools: [tool] };
   }
 
   // Time
@@ -165,13 +227,13 @@ export async function offlineBrain(ctx: ToolContext, raw: string): Promise<Reply
 
   // Greeting
   if (/^(hai|hi|helo|hello|assalamualaikum|salam|tuah)\b/.test(t)) {
-    return { reply: `Hai ${name}! Tuah sedia. Tanya tentang tugasan, dapur, jadual atau peralatan rumah.`, tools: [] };
+    return { reply: `Hai ${name}! Tuah sedia. Tanya tentang tugasan, dapur, jadual, cuaca, waktu solat atau peralatan rumah.`, tools: [] };
   }
 
   if (/\b(terima kasih|thanks|tq)\b/.test(t)) return { reply: `Sama-sama, ${name}!`, tools: [] };
 
   return {
-    reply: "Tuah belum faham soalan itu dalam mod luar talian. Cuba tanya tentang tugasan, dapur, jadual atau peralatan. Soalan umum boleh dijawab bila otak ILMU dipasang.",
+    reply: "Tuah belum faham soalan itu dalam mod luar talian. Cuba tanya tentang tugasan, dapur, resipi, jadual, cuaca, waktu solat atau peralatan. Soalan umum boleh dijawab bila otak ILMU dipasang.",
     tools: [],
   };
 }

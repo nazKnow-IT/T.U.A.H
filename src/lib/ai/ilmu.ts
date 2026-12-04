@@ -99,3 +99,41 @@ export async function ilmuSpeak(text: string): Promise<ArrayBuffer> {
   });
   return res.arrayBuffer();
 }
+
+/**
+ * Photo proof check: does the photo show this chore done? Uses the chat model with an image
+ * (OpenAI-style image_url content). Returns a short Malay reason for the family to see.
+ */
+export async function ilmuCheckPhoto(task: string, imageDataUrl: string): Promise<{ pass: boolean; reason: string }> {
+  const res = await ilmuFetch("/chat/completions", {
+    method: "POST",
+    headers: { ...headers(), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: ILMU.chatModel,
+      temperature: 0,
+      max_tokens: 120,
+      messages: [
+        {
+          role: "system",
+          content: 'Kamu menyemak gambar bukti tugasan rumah. Balas JSON sahaja: {"lulus": true|false, "sebab": "satu ayat pendek dalam Bahasa Melayu"}. Lulus jika gambar munasabah menunjukkan tugasan itu sudah dibuat.',
+        },
+        {
+          role: "user",
+          content: [
+            { type: "text", text: `Tugasan: ${task}` },
+            { type: "image_url", image_url: { url: imageDataUrl } },
+          ],
+        },
+      ],
+    }),
+  }, 60_000);
+  const data = await res.json();
+  const raw = String(data.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "");
+  const json = raw.match(/\{[\s\S]*\}/)?.[0];
+  try {
+    const o = JSON.parse(json ?? "{}");
+    return { pass: Boolean(o.lulus), reason: String(o.sebab ?? "").slice(0, 200) || "Gambar telah disemak." };
+  } catch {
+    return { pass: /lulus|ya|yes/i.test(raw), reason: raw.trim().slice(0, 200) || "Gambar telah disemak." };
+  }
+}

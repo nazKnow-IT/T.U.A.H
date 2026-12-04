@@ -1,8 +1,10 @@
 import "server-only";
 import { table } from "../db";
+import { forecast, nextPrayer, prayerTimes, warnings } from "../live";
+import { suggest } from "../recipes";
 import { daysUntil, myDate, myIso, myLongDate, myTime, addMonths } from "../time";
 import type {
-  Appliance, Chore, FamilyEvent, Member, PantryItem, Reminder, ShoppingItem,
+  Appliance, Chore, Family, FamilyEvent, Member, PantryItem, Reminder, ShoppingItem,
 } from "../types";
 
 /**
@@ -11,7 +13,7 @@ import type {
  * - the ILMU brain gets TOOL_SPECS and picks tools itself (function calling)
  */
 
-export type ToolContext = { familyId: string; speaker: Member; members: Member[] };
+export type ToolContext = { familyId: string; family: Family; speaker: Member; members: Member[] };
 type Args = Record<string, unknown>;
 type ToolFn = (ctx: ToolContext, args: Args) => Promise<unknown>;
 
@@ -48,17 +50,47 @@ function serviceDue(a: Appliance): string | null {
   return addMonths(a.last_service ?? a.bought_on ?? myDate(), a.service_every_months);
 }
 
+/**
+ * Daily chores come back the next day, weekly chores after 7 days. Run before reading chores.
+ */
+export async function refreshRepeats(ctx: ToolContext) {
+  const today = myDate();
+  const done = await table<Chore>("chores").list({ family_id: ctx.familyId, status: "done" });
+  for (const c of done) {
+    if (c.repeat === "none" || !c.done_at) continue;
+    const doneDay = myDate(0, new Date(c.done_at));
+    const back = c.repeat === "daily" ? doneDay < today : daysUntil(doneDay) <= -7;
+    if (back) await table<Chore>("chores").update(c.id, { status: "todo", done_at: null, due_date: today, photo_note: null });
+  }
+}
+
+/** Mark a chore done and give its points to the assignee (or whoever did it). */
+export async function awardChore(ctx: ToolContext, chore: Chore, photoNote: string | null = null) {
+  await table<Chore>("chores").update(chore.id, { status: "done", done_at: new Date().toISOString(), photo_note: photoNote });
+  const doer = ctx.members.find((m) => m.id === (chore.assignee_id ?? ctx.speaker.id)) ?? ctx.speaker;
+  const fresh = (await table<Member>("members").get(doer.id)) ?? doer;
+  const updated = await table<Member>("members").update(doer.id, { points: fresh.points + chore.points });
+  doer.points = updated.points;
+  return { ok: true, tugas: chore.title, mata_dapat: chore.points, jumlah_mata: updated.points, siapa: doer.name };
+}
+
+const offline = (what: string) => ({ error: `Tak dapat dapatkan ${what} sekarang. Cuba sebentar lagi.` });
+
 export const TOOLS: Record<string, ToolFn> = {
   async get_time() {
     return { tarikh: myLongDate(), masa: myTime() };
   },
 
   async get_today_summary(ctx) {
-    const [chores, events, pantry, appliances] = await Promise.all([
+    const [chores, events, pantry, appliances, reminders, weather, prayer] = await Promise.all([
       TOOLS.list_chores(ctx, {}), TOOLS.list_events(ctx, { days: 1 }),
-      TOOLS.get_low_stock(ctx, {}), TOOLS.get_due_items(ctx, {}),
+      TOOLS.get_low_stock(ctx, {}), TOOLS.get_due_items(ctx, {}), TOOLS.list_reminders(ctx, {}),
+      TOOLS.get_weather(ctx, { days: 1 }), TOOLS.get_prayer_times(ctx, {}),
     ]);
-    return { tarikh: myLongDate(), masa: myTime(), tugasan: chores, acara: events, stok_rendah: pantry, alat: appliances };
+    return {
+      tarikh: myLongDate(), masa: myTime(), tugasan: chores, acara: events, stok_rendah: pantry,
+      alat: appliances, peringatan: reminders, cuaca: weather, solat: prayer,
+    };
   },
 
   async list_events(ctx, args) {
@@ -90,6 +122,7 @@ export const TOOLS: Record<string, ToolFn> = {
   },
 
   async list_chores(ctx, args) {
+    await refreshRepeats(ctx);
     const who = args.member ? findMember(ctx, str(args.member)) : null;
     const rows = await table<Chore>("chores").list({ family_id: ctx.familyId, status: "todo" });
     return rows
@@ -110,16 +143,13 @@ export const TOOLS: Record<string, ToolFn> = {
   },
 
   async complete_chore(ctx, args) {
+    await refreshRepeats(ctx);
     const rows = await table<Chore>("chores").list({ family_id: ctx.familyId, status: "todo" });
     const mine = rows.filter((c) => c.assignee_id === ctx.speaker.id || c.assignee_id === null);
     const chore = bestMatch(mine, str(args.title), (c) => c.title) ?? bestMatch(rows, str(args.title), (c) => c.title);
     if (!chore) return { error: "Tak jumpa tugasan itu." };
-    if (chore.needs_photo) return { perlu_gambar: true, tugas: chore.title, mesej: "Tugasan ini perlukan gambar bukti." };
-    await table<Chore>("chores").update(chore.id, { status: "done", done_at: new Date().toISOString() });
-    const doer = ctx.members.find((m) => m.id === (chore.assignee_id ?? ctx.speaker.id)) ?? ctx.speaker;
-    const updated = await table<Member>("members").update(doer.id, { points: doer.points + chore.points });
-    doer.points = updated.points;
-    return { ok: true, tugas: chore.title, mata_dapat: chore.points, jumlah_mata: updated.points, siapa: doer.name };
+    if (chore.needs_photo) return { perlu_gambar: true, tugas: chore.title, mesej: "Tugasan ini perlukan gambar bukti di skrin Tugasan." };
+    return awardChore(ctx, chore);
   },
 
   async get_leaderboard(ctx) {
@@ -162,6 +192,78 @@ export const TOOLS: Record<string, ToolFn> = {
   async get_shopping_list(ctx) {
     const rows = await table<ShoppingItem>("shopping_list").list({ family_id: ctx.familyId, bought: false }, "created_at");
     return rows.map((r) => ({ barang: r.item, oleh: nameOf(ctx, r.added_by) }));
+  },
+
+  async mark_bought(ctx, args) {
+    const rows = await table<ShoppingItem>("shopping_list").list({ family_id: ctx.familyId, bought: false });
+    const want = (Array.isArray(args.items) ? args.items : [args.item]).map(str).filter(Boolean);
+    const done: string[] = [];
+    for (const w of want) {
+      const hit = rows.find((r) => norm(r.item) === norm(w)) ?? bestMatch(rows, w, (r) => r.item);
+      if (hit && !done.includes(hit.item)) {
+        await table<ShoppingItem>("shopping_list").update(hit.id, { bought: true });
+        done.push(hit.item);
+      }
+    }
+    return done.length ? { ok: true, dibeli: done } : { error: "Tak jumpa barang itu dalam senarai." };
+  },
+
+  async set_pantry_qty(ctx, args) {
+    const rows = await table<PantryItem>("pantry_items").list({ family_id: ctx.familyId });
+    const name = str(args.item);
+    const qty = Number(args.qty);
+    if (!name || !Number.isFinite(qty) || qty < 0) return { error: "Nyatakan barang dan kuantiti." };
+    const hit = rows.find((r) => norm(r.name) === norm(name)) ?? bestMatch(rows, name, (r) => r.name);
+    if (!hit) {
+      const p = await table<PantryItem>("pantry_items").insert({
+        family_id: ctx.familyId, name: name.charAt(0).toUpperCase() + name.slice(1), qty,
+        unit: str(args.unit) || "unit", low_at: 1, expires_on: null, location: "almari",
+      });
+      return { ok: true, barang: p.name, ada: `${p.qty} ${p.unit}`, baru: true };
+    }
+    const p = await table<PantryItem>("pantry_items").update(hit.id, { qty });
+    return { ok: true, barang: p.name, ada: `${p.qty} ${p.unit}` };
+  },
+
+  async suggest_recipes(ctx, args) {
+    const rows = await table<PantryItem>("pantry_items").list({ family_id: ctx.familyId });
+    const inStock = rows.filter((p) => p.qty > 0).map((p) => p.name);
+    return suggest(inStock, str(args.query)).slice(0, 3).map((r) => ({
+      resipi: r.name, minit: r.minutes, bahan_ada: r.ada, bahan_tiada: r.tiada, langkah: r.steps,
+    }));
+  },
+
+  async get_weather(ctx, args) {
+    try {
+      const [days, warn] = await Promise.all([forecast(ctx.family.district), warnings(ctx.family.state).catch(() => [])]);
+      const n = Math.min(Math.max(Number(args.days ?? 3) || 3, 1), 7);
+      return {
+        kawasan: ctx.family.district,
+        ramalan: days.slice(0, n).map((d) => ({
+          tarikh: myLongDate(new Date(`${d.date}T12:00:00+08:00`)), pagi: d.morning, petang: d.afternoon,
+          malam: d.night, ringkasan: d.summary, suhu: `${d.min}–${d.max}°C`,
+        })),
+        amaran: warn.slice(0, 3).map((w) => w.title),
+      };
+    } catch (e) {
+      console.error("[weather]", e);
+      return offline("ramalan cuaca");
+    }
+  },
+
+  async get_prayer_times(ctx) {
+    try {
+      const day = await prayerTimes(ctx.family.prayer_zone);
+      const next = nextPrayer(day);
+      return {
+        zon: ctx.family.prayer_zone, hijri: day.hijri,
+        waktu: day.times.map((t) => `${t.name} ${t.time}`),
+        seterusnya: next ? `${next.name} pukul ${next.time}` : "Isyak sudah masuk. Subuh esok.",
+      };
+    } catch (e) {
+      console.error("[solat]", e);
+      return offline("waktu solat");
+    }
   },
 
   async list_appliances(ctx) {
@@ -207,6 +309,14 @@ export const TOOLS: Record<string, ToolFn> = {
     const rows = await table<Reminder>("reminders").list({ family_id: ctx.familyId, done: false }, "created_at");
     return rows.map((r) => ({ peringatan: r.title, untuk: nameOf(ctx, r.member_id) }));
   },
+
+  async complete_reminder(ctx, args) {
+    const rows = await table<Reminder>("reminders").list({ family_id: ctx.familyId, done: false });
+    const r = bestMatch(rows, str(args.title), (x) => x.title);
+    if (!r) return { error: "Tak jumpa peringatan itu." };
+    await table<Reminder>("reminders").update(r.id, { done: true });
+    return { ok: true, peringatan: r.title };
+  },
 };
 
 type ApplianceView = {
@@ -232,7 +342,7 @@ const s = (description: string) => ({ type: "string", description });
 
 export const TOOL_SPECS = [
   ["get_time", "Tarikh dan masa sekarang di Malaysia.", obj({})],
-  ["get_today_summary", "Ringkasan hari ini: tugasan, acara, stok rendah, alat perlu servis.", obj({})],
+  ["get_today_summary", "Ringkasan hari ini: tugasan, acara, stok rendah, alat perlu servis, peringatan, cuaca dan waktu solat.", obj({})],
   ["list_events", "Senarai acara keluarga dalam beberapa hari akan datang.", obj({ start_in_days: { type: "integer", description: "Mula dari berapa hari lagi: 0 = hari ini, 1 = esok" }, days: { type: "integer", description: "Bilangan hari, lalai 7" } })],
   ["add_event", "Tambah acara ke kalendar keluarga.", obj({ title: s("Tajuk"), date: s("YYYY-MM-DD"), time: s("HH:MM 24 jam"), member: s("Nama ahli, jika untuk seorang"), location: s("Tempat") }, ["title", "date"])],
   ["list_chores", "Tugasan rumah yang belum siap. Boleh tapis ikut ahli.", obj({ member: s("Nama ahli atau 'saya'") })],
@@ -248,4 +358,10 @@ export const TOOL_SPECS = [
   ["log_service", "Rekod peralatan sudah diservis hari ini.", obj({ appliance: s("Nama alat") }, ["appliance"])],
   ["set_reminder", "Simpan peringatan.", obj({ title: s("Apa perlu diingat"), date: s("YYYY-MM-DD"), time: s("HH:MM"), member: s("Untuk siapa") }, ["title"])],
   ["list_reminders", "Senarai peringatan yang belum selesai.", obj({})],
+  ["complete_reminder", "Tandakan peringatan sudah selesai.", obj({ title: s("Peringatan seperti disebut") }, ["title"])],
+  ["mark_bought", "Tandakan barang dalam senarai beli-belah sudah dibeli.", obj({ items: { type: "array", items: { type: "string" } } }, ["items"])],
+  ["set_pantry_qty", "Kemas kini kuantiti barang dapur (atau tambah barang baru).", obj({ item: s("Nama barang"), qty: { type: "number" }, unit: s("Unit, contoh kg, biji, botol") }, ["item", "qty"])],
+  ["suggest_recipes", "Cadangan resipi Malaysia berdasarkan barang dapur yang ada.", obj({ query: s("Nama masakan atau bahan, jika ada") })],
+  ["get_weather", "Ramalan cuaca MET Malaysia untuk kawasan keluarga dan amaran semasa.", obj({ days: { type: "integer", description: "Bilangan hari, 1 hingga 7" } })],
+  ["get_prayer_times", "Waktu solat hari ini (JAKIM e-Solat) untuk zon keluarga, dan waktu seterusnya.", obj({})],
 ].map(([name, description, parameters]) => ({ type: "function" as const, function: { name, description, parameters } }));

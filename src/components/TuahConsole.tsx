@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useFamily } from "./FamilyProvider";
 import { Orb, type OrbState } from "./Orb";
+import { SpeakerPicker } from "./ui";
 import {
   browserListen, canBrowserListen, canRecord, recordAudio, speak, stopSpeaking,
 } from "@/lib/client/speech";
 
-type Member = { id: string; name: string; role: string; avatar_color: string; points: number };
 type Status = { brain: "ilmu" | "offline"; speech: "ilmu" | "browser"; store: string };
 type Turn = { id: number; who: "user" | "tuah"; text: string; name: string; color: string; tools?: string[]; note?: string };
 
@@ -16,6 +17,9 @@ const SUGGESTIONS = [
   "Dah siap sapu lantai",
   "Apa yang hampir habis di dapur?",
   "Tambah gula dan tepung dalam senarai",
+  "Cuaca esok macam mana?",
+  "Bila waktu maghrib?",
+  "Nak masak apa malam ni?",
   "Ada alat perlu servis?",
   "Siapa paling banyak mata?",
 ];
@@ -25,9 +29,8 @@ const STATE_LABEL: Record<OrbState, string> = {
 };
 
 export function TuahConsole() {
-  const [members, setMembers] = useState<Member[]>([]);
+  const { speaker, locked, askPin, api, reloadMembers } = useFamily();
   const [status, setStatus] = useState<Status | null>(null);
-  const [speakerId, setSpeakerId] = useState<string>("");
   const [orb, setOrb] = useState<OrbState>("idle");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
@@ -37,34 +40,17 @@ export function TuahConsole() {
   const idRef = useRef(0);
   const endRef = useRef<HTMLDivElement>(null);
 
-  const speaker = members.find((m) => m.id === speakerId) ?? members[0];
   const color = speaker?.avatar_color ?? "#E9B949";
   const ilmu = status?.brain === "ilmu";
 
-  const loadFamily = useCallback(async () => {
-    const res = await fetch("/api/family");
-    const data = await res.json();
-    setMembers(data.members);
-    return data.members as Member[];
+  useEffect(() => {
+    fetch("/api/status").then((r) => r.json())
+      .then((st) => { setStatus(st); setVoiceOn(localStorage.getItem("tuah.voice") !== "off"); })
+      .catch(() => setError("Tak dapat sambung ke pelayan Tuah."));
+    return () => stopSpeaking();
   }, []);
 
-  useEffect(() => {
-    (async () => {
-      const [ms, st] = await Promise.all([loadFamily(), fetch("/api/status").then((r) => r.json())]);
-      setStatus(st);
-      const saved = localStorage.getItem("tuah.speaker");
-      setSpeakerId(ms.some((m) => m.id === saved) ? saved! : ms[0]?.id ?? "");
-      setVoiceOn(localStorage.getItem("tuah.voice") !== "off");
-    })().catch(() => setError("Tak dapat sambung ke pelayan Tuah."));
-    return () => stopSpeaking();
-  }, [loadFamily]);
-
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [turns]);
-
-  function pick(id: string) {
-    setSpeakerId(id);
-    localStorage.setItem("tuah.speaker", id);
-  }
 
   function toggleVoice() {
     const next = !voiceOn;
@@ -76,23 +62,23 @@ export function TuahConsole() {
   async function ask(text: string) {
     const q = text.trim();
     if (!q || !speaker) return;
+    if (locked) { askPin(); return; }
     setError("");
     setInput("");
     stopSpeaking();
     setTurns((t) => [...t, { id: ++idRef.current, who: "user", text: q, name: speaker.name, color }]);
     setOrb("think");
     try {
-      const res = await fetch("/api/tuah", {
+      const { ok, data } = await api<{ reply: string; tools: string[]; fellBack?: boolean; error?: string }>("/api/tuah", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ memberId: speaker.id, text: q }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Ralat");
+      if (!ok) throw new Error(data.error || "Ralat");
       setTurns((t) => [...t, {
         id: ++idRef.current, who: "tuah", text: data.reply, name: "Tuah", color, tools: data.tools,
         note: data.fellBack ? "ILMU tidak dapat dihubungi, guna otak luar talian" : undefined,
       }]);
-      if (data.tools?.length) loadFamily();
+      if (data.tools?.length) reloadMembers();
       if (voiceOn) {
         setOrb("speak");
         await speak(data.reply, ilmu);
@@ -106,6 +92,7 @@ export function TuahConsole() {
 
   async function talk() {
     if (stopRef.current) { stopRef.current(); return; }
+    if (locked) { askPin(); return; }
     setError("");
     stopSpeaking();
     try {
@@ -149,7 +136,7 @@ export function TuahConsole() {
   const busy = orb === "think";
 
   return (
-    <main className="songket mx-auto flex min-h-screen max-w-3xl flex-col px-4 pb-6 pt-4 sm:px-6">
+    <main className="songket mx-auto flex min-h-screen max-w-3xl flex-col px-4 pb-24 pt-4 sm:px-6">
       <header className="flex items-center justify-between gap-3">
         <div className="flex items-baseline gap-2">
           <h1 className="text-2xl font-extrabold tracking-tight">TUAH</h1>
@@ -174,26 +161,7 @@ export function TuahConsole() {
         </div>
       </header>
 
-      <section aria-label="Siapa bercakap" className="mt-4">
-        <p className="mb-2 text-sm text-tx3">Hai, siapa tu?</p>
-        <div className="flex flex-wrap gap-2">
-          {members.map((m) => (
-            <button
-              key={m.id}
-              onClick={() => pick(m.id)}
-              aria-pressed={m.id === speaker?.id}
-              className={`flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors ${
-                m.id === speaker?.id ? "bg-white/10" : "border-edge bg-glass text-tx2 hover:text-tx"
-              }`}
-              style={m.id === speaker?.id ? { borderColor: m.avatar_color, color: m.avatar_color } : undefined}
-            >
-              <span className="size-2.5 rounded-full" style={{ background: m.avatar_color }} />
-              {m.name}
-              <span className="font-mono text-xs opacity-70">{m.points}</span>
-            </button>
-          ))}
-        </div>
-      </section>
+      <SpeakerPicker />
 
       <section className="relative mx-auto mt-2 aspect-square w-full max-w-[360px]">
         <button
@@ -209,7 +177,8 @@ export function TuahConsole() {
       <div className="text-center" aria-live="polite">
         <p className="text-sm font-medium text-holo">{STATE_LABEL[orb]}{speaker && orb === "listen" ? ` ${speaker.name}` : ""}</p>
         <p className="mt-1 text-sm text-tx3">
-          {listening ? "Tekan orb sekali lagi bila habis bercakap." : "Tekan orb dan bercakap, atau taip di bawah."}
+          {locked ? "Masukkan PIN ibu bapa untuk bercakap dengan Tuah."
+            : listening ? "Tekan orb sekali lagi bila habis bercakap." : "Tekan orb dan bercakap, atau taip di bawah."}
         </p>
         {error && <p className="mt-2 text-sm text-bad" role="alert">{error}</p>}
       </div>
@@ -248,7 +217,7 @@ export function TuahConsole() {
 
       <form
         onSubmit={(e) => { e.preventDefault(); ask(input); }}
-        className="glass sticky bottom-3 mt-4 flex items-center gap-2 rounded-full p-1.5 pl-4"
+        className="glass sticky bottom-20 mt-4 flex items-center gap-2 rounded-full p-1.5 pl-4"
       >
         <label htmlFor="q" className="sr-only">Tanya Tuah</label>
         <input

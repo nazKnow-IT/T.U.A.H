@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono, Sora } from "next/font/google";
+import { FamilyProvider } from "@/components/FamilyProvider";
+import { AppNav } from "@/components/ui";
 import "./globals.css";
 
 const sora = Sora({ variable: "--font-sora", subsets: ["latin"], weight: ["500", "600", "700", "800"] });
@@ -21,7 +23,12 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ms" className={`${sora.variable} ${inter.variable} ${jet.variable} h-full antialiased`}>
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">
+        <FamilyProvider>
+          {children}
+          <AppNav />
+        </FamilyProvider>
+      </body>
     </html>
   );
 }
