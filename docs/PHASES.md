@@ -47,8 +47,11 @@ to ILMU for chat, speech-to-text, text-to-speech and vision. No code change need
       dapurkita project. Schema created (9 tables, RLS on, server-only access)
 - [x] `tuah` exposed in Data API, secret key in `.env.local`. Tested: app runs on Supabase, data
       saves; the public (anon) key gets "permission denied for schema tuah"
-- [ ] **You:** import the repo into Vercel → I set env vars and deploy
-- [ ] Live link works on your phone
+- [x] Vercel project `tuah` linked to the repo (every push to `main` deploys), functions in Singapore
+      (`sin1`, next to Supabase). Env: `SUPABASE_URL`, `SUPABASE_SCHEMA`, `SUPABASE_SERVICE_ROLE_KEY`
+- [x] Live: **https://tuah-five.vercel.app**: all screens, Supabase store, weather, prayer, PIN tested
+- [ ] **You:** open the live link on your phone, set the parent PIN, try voice
+- Note: local dev (`.env.local`) uses the same Supabase data as the live site
 
 ## Phase 4 — Switch on ILMU (when the key arrives) · You + Claude
 - [ ] **You:** put the key in `.env.local` and Vercel as `ILMU_API_KEY` (never in chat)
