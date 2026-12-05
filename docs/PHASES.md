@@ -43,7 +43,10 @@ to ILMU for chat, speech-to-text, text-to-speech and vision. No code change need
 
 ## Phase 3 — Online (Sat night) · You + Claude
 - [x] GitHub repo: https://github.com/nazKnow-IT/T.U.A.H (Phases 0–2 pushed)
-- [ ] **You:** create a Supabase project (or approve me creating it) → I run `supabase/schema.sql` (ready)
+- [x] Supabase: free plan was full (2 projects), so TUAH lives in its own `tuah` schema inside the
+      dapurkita project. Schema created (9 tables, RLS on, server-only access)
+- [ ] **You:** dapurkita > Settings > API: add `tuah` to Exposed schemas; paste the service_role key
+      into `.env.local` (and later Vercel) as `SUPABASE_SERVICE_ROLE_KEY`, with `SUPABASE_SCHEMA=tuah`
 - [ ] **You:** import the repo into Vercel → I set env vars and deploy
 - [ ] Live link works on your phone
 

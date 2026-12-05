@@ -41,9 +41,11 @@ export interface Table<T extends Row> {
 // ---------- Supabase backend ----------
 let supabase: SupabaseClient | null = null;
 function sb(): SupabaseClient {
+  // SUPABASE_SCHEMA lets TUAH live in its own schema ("tuah") inside a shared project.
   supabase ??= createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { persistSession: false },
-  });
+    db: { schema: process.env.SUPABASE_SCHEMA || "public" },
+  }) as unknown as SupabaseClient;
   return supabase;
 }
 

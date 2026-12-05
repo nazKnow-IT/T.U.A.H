@@ -1,10 +1,13 @@
 -- TUAH schema for Supabase (Postgres). Run once in the Supabase SQL editor.
+-- Everything lives in its own "tuah" schema, so TUAH can share a Supabase project with
+-- another app without touching its "public" tables. Add "tuah" to Settings > API >
+-- Exposed schemas, and set SUPABASE_SCHEMA=tuah in the app's env.
 -- The app talks to Supabase only from the server with the service-role key, so row level
--- security is switched on with no policies: the browser (anon key) can read nothing.
+-- security is on with no policies, and anon/authenticated get no grants at all.
 
-create extension if not exists pgcrypto;
+create schema if not exists tuah;
 
-create table if not exists families (
+create table if not exists tuah.families (
   id uuid primary key default gen_random_uuid(),
   name text not null,
   district text not null,
@@ -14,9 +17,9 @@ create table if not exists families (
   created_at timestamptz not null default now()
 );
 
-create table if not exists members (
+create table if not exists tuah.members (
   id uuid primary key default gen_random_uuid(),
-  family_id uuid not null references families(id) on delete cascade,
+  family_id uuid not null references tuah.families(id) on delete cascade,
   name text not null,
   nickname text not null,
   role text not null check (role in ('admin', 'member', 'child')),
@@ -25,13 +28,13 @@ create table if not exists members (
   created_at timestamptz not null default now()
 );
 
-create table if not exists chores (
+create table if not exists tuah.chores (
   id uuid primary key default gen_random_uuid(),
-  family_id uuid not null references families(id) on delete cascade,
+  family_id uuid not null references tuah.families(id) on delete cascade,
   title text not null,
   points integer not null default 10,
   repeat text not null default 'none' check (repeat in ('none', 'daily', 'weekly')),
-  assignee_id uuid references members(id) on delete set null,
+  assignee_id uuid references tuah.members(id) on delete set null,
   due_date date,
   status text not null default 'todo' check (status in ('todo', 'done')),
   needs_photo boolean not null default false,
@@ -40,9 +43,9 @@ create table if not exists chores (
   created_at timestamptz not null default now()
 );
 
-create table if not exists pantry_items (
+create table if not exists tuah.pantry_items (
   id uuid primary key default gen_random_uuid(),
-  family_id uuid not null references families(id) on delete cascade,
+  family_id uuid not null references tuah.families(id) on delete cascade,
   name text not null,
   qty numeric not null default 0,
   unit text not null default 'unit',
@@ -52,30 +55,30 @@ create table if not exists pantry_items (
   created_at timestamptz not null default now()
 );
 
-create table if not exists shopping_list (
+create table if not exists tuah.shopping_list (
   id uuid primary key default gen_random_uuid(),
-  family_id uuid not null references families(id) on delete cascade,
+  family_id uuid not null references tuah.families(id) on delete cascade,
   item text not null,
   qty text,
-  added_by uuid references members(id) on delete set null,
+  added_by uuid references tuah.members(id) on delete set null,
   bought boolean not null default false,
   created_at timestamptz not null default now()
 );
 
-create table if not exists events (
+create table if not exists tuah.events (
   id uuid primary key default gen_random_uuid(),
-  family_id uuid not null references families(id) on delete cascade,
+  family_id uuid not null references tuah.families(id) on delete cascade,
   title text not null,
   starts_at timestamptz not null,
-  member_id uuid references members(id) on delete set null,
+  member_id uuid references tuah.members(id) on delete set null,
   location text,
-  created_by uuid references members(id) on delete set null,
+  created_by uuid references tuah.members(id) on delete set null,
   created_at timestamptz not null default now()
 );
 
-create table if not exists appliances (
+create table if not exists tuah.appliances (
   id uuid primary key default gen_random_uuid(),
-  family_id uuid not null references families(id) on delete cascade,
+  family_id uuid not null references tuah.families(id) on delete cascade,
   name text not null,
   brand text,
   room text,
@@ -86,20 +89,20 @@ create table if not exists appliances (
   created_at timestamptz not null default now()
 );
 
-create table if not exists reminders (
+create table if not exists tuah.reminders (
   id uuid primary key default gen_random_uuid(),
-  family_id uuid not null references families(id) on delete cascade,
+  family_id uuid not null references tuah.families(id) on delete cascade,
   title text not null,
   due_at timestamptz,
-  member_id uuid references members(id) on delete set null,
+  member_id uuid references tuah.members(id) on delete set null,
   done boolean not null default false,
   created_at timestamptz not null default now()
 );
 
-create table if not exists messages (
+create table if not exists tuah.messages (
   id uuid primary key default gen_random_uuid(),
-  family_id uuid not null references families(id) on delete cascade,
-  member_id uuid references members(id) on delete set null,
+  family_id uuid not null references tuah.families(id) on delete cascade,
+  member_id uuid references tuah.members(id) on delete set null,
   role text not null check (role in ('user', 'assistant')),
   text text not null,
   tools_used text[] not null default '{}',
@@ -107,21 +110,27 @@ create table if not exists messages (
   created_at timestamptz not null default now()
 );
 
-create index if not exists members_family on members(family_id);
-create index if not exists chores_family on chores(family_id, status);
-create index if not exists pantry_family on pantry_items(family_id);
-create index if not exists shopping_family on shopping_list(family_id, bought);
-create index if not exists events_family on events(family_id, starts_at);
-create index if not exists appliances_family on appliances(family_id);
-create index if not exists reminders_family on reminders(family_id, done);
-create index if not exists messages_family on messages(family_id, member_id, created_at);
+create index if not exists members_family on tuah.members(family_id);
+create index if not exists chores_family on tuah.chores(family_id, status);
+create index if not exists pantry_family on tuah.pantry_items(family_id);
+create index if not exists shopping_family on tuah.shopping_list(family_id, bought);
+create index if not exists events_family on tuah.events(family_id, starts_at);
+create index if not exists appliances_family on tuah.appliances(family_id);
+create index if not exists reminders_family on tuah.reminders(family_id, done);
+create index if not exists messages_family on tuah.messages(family_id, member_id, created_at);
 
-alter table families enable row level security;
-alter table members enable row level security;
-alter table chores enable row level security;
-alter table pantry_items enable row level security;
-alter table shopping_list enable row level security;
-alter table events enable row level security;
-alter table appliances enable row level security;
-alter table reminders enable row level security;
-alter table messages enable row level security;
+alter table tuah.families enable row level security;
+alter table tuah.members enable row level security;
+alter table tuah.chores enable row level security;
+alter table tuah.pantry_items enable row level security;
+alter table tuah.shopping_list enable row level security;
+alter table tuah.events enable row level security;
+alter table tuah.appliances enable row level security;
+alter table tuah.reminders enable row level security;
+alter table tuah.messages enable row level security;
+
+-- Only the server (service_role) may use the tuah schema.
+revoke all on schema tuah from public, anon, authenticated;
+grant usage on schema tuah to service_role;
+grant all on all tables in schema tuah to service_role;
+alter default privileges in schema tuah grant all on tables to service_role;
