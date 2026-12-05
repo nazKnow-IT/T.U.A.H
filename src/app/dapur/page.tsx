@@ -20,7 +20,7 @@ export default function DapurPage() {
 
   return (
     <Screen title="Dapur" sub="Stok, senarai beli-belah dan resipi">
-      <Card title={`Senarai beli-belah (${board?.shopping.length ?? 0})`}>
+      <Card title={board ? `Senarai beli-belah (${board.shopping.length})` : "Senarai beli-belah"}>
         {board && board.shopping.length === 0 && <Empty>Senarai kosong.</Empty>}
         <ul className="divide-y divide-edge">
           {board?.shopping.map((s) => (
@@ -85,8 +85,9 @@ export default function DapurPage() {
 
       <Card title="Nak masak apa?" className="mt-3">
         <p className="-mt-1 mb-2 text-xs text-tx3">Ikut bahan yang ada di dapur.</p>
+        {!board && <Empty>Memuat...</Empty>}
         <ul className="flex flex-col gap-2">
-          {recipes.map((r) => (
+          {board && recipes.map((r) => (
             <li key={r.name} className="rounded-xl border border-edge">
               <button onClick={() => setOpen(open === r.name ? null : r.name)} aria-expanded={open === r.name}
                 className="flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2 text-left">

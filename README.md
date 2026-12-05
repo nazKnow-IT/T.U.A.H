@@ -1,0 +1,106 @@
+# TUAH: pembantu suara keluarga
+
+TUAH is a voice assistant for a Malaysian family that speaks Malay. Press the orb and say
+*"Dah siap sapu lantai"*, *"Tambah gula dalam senarai"* or *"Bila waktu maghrib?"*, and
+Tuah does it: it marks chores done, gives points, keeps the pantry and shopping list,
+reads the MET Malaysia weather and JAKIM prayer times, and reminds you when the aircond
+needs a service.
+
+Built for **ILMUcode: Jom Bina** (1–7 Dec 2026).
+
+**Live:** https://tuah-five.vercel.app
+
+| Tuah | Talking | Home |
+|---|---|---|
+| ![Tuah](docs/screenshots/1-tuah.jpg) | ![Bercakap](docs/screenshots/2-bercakap.jpg) | ![Rumah](docs/screenshots/3-rumah.jpg) |
+
+| Chores | Kitchen | Weather and prayer | Appliances |
+|---|---|---|---|
+| ![Tugasan](docs/screenshots/4-tugasan.jpg) | ![Dapur](docs/screenshots/5-dapur.jpg) | ![Cuaca](docs/screenshots/6-cuaca.jpg) | ![Alat](docs/screenshots/7-alat.jpg) |
+
+## What it does
+
+- **Tuah (voice):** one orb for the whole family. Pick who is talking (Mak, Ayah, Kakak,
+  Adik, Tok); the orb takes that person's colour. Talk or type, in Malay or English.
+- **Rumah:** today at a glance: next prayer, weather, events, reminders, what needs attention.
+- **Tugasan:** chores with points and a leaderboard. Photo proof for chores that need it.
+  Daily and weekly chores come back by themselves. Parents add chores.
+- **Dapur:** pantry with low-stock and expiry flags, a shared shopping list, and recipe
+  ideas from what is in stock (10 Malaysian dishes built in).
+- **Cuaca:** MET Malaysia 7-day forecast and warnings for the family's state
+  (api.data.gov.my), plus today's prayer times (JAKIM e-Solat).
+- **Alat:** appliances with warranty end and next service date.
+
+Tuah has 24 tools (add chore, complete chore, add to shopping list, mark bought, set pantry
+quantity, weather, prayer times, recipes, set reminder, add event, and more). The same tools
+are used by voice, by text and by the buttons on each screen.
+
+## Two brains, one app
+
+TUAH works with **no API key at all**, and switches to ILMU when a key is added. No code change.
+
+| | No `ILMU_API_KEY` | With `ILMU_API_KEY` |
+|---|---|---|
+| Understanding | Offline brain: Malay rules that call the same tools | `ilmu-mini-v3.3` with tool calling |
+| Listening | Browser speech recognition (ms-MY) | `ilmu-asr-v4.2` |
+| Speaking | Browser voice | `ilmu-tts-v2.1` |
+| Photo proof | Accepted | Checked by ILMU vision |
+
+If ILMU cannot be reached, Tuah falls back to the offline brain and says so. Every ILMU
+call is logged (counts only, no audio or text) and there is a daily cap
+(`ILMU_DAILY_LIMIT`, default 300) so the credit cannot run out by accident. Usage is
+shown on `/api/status`.
+
+## Privacy and safety
+
+- **Parent PIN.** Parents' voices can add chores and change family data, so a parent
+  needs a PIN (4–6 digits, scrypt-hashed) on each device. Five wrong tries lock it for a
+  minute. The unlock is a signed, httpOnly cookie that lasts 30 days.
+- **Server-only data.** The browser never talks to the database. Supabase row level
+  security is on with no policies, and the public key is denied access to the `tuah` schema.
+- **Photos are not stored.** A chore photo is checked and then dropped; only a short note is kept.
+- **Keys stay out of git.** Real keys go only in `.env.local` and in Vercel (as Sensitive).
+
+## Stack
+
+Next.js 16 (App Router), React 19, TypeScript, Tailwind 4, zod, Supabase (Postgres),
+Vercel (functions in `sin1`, next to the database), ILMU (OpenAI-compatible API).
+
+## Run it locally
+
+```bash
+npm install
+cp .env.example .env.local   # all values may stay empty
+npm run dev                  # http://localhost:3000
+```
+
+With every value empty, TUAH uses the offline brain, browser speech and a local JSON
+store in `.data/` (seeded with a sample family).
+
+### Environment variables
+
+| Name | What it is |
+|---|---|
+| `ILMU_API_KEY` | ILMU key. Empty = offline brain and browser speech |
+| `ILMU_BASE_URL`, `ILMU_CHAT_MODEL`, `ILMU_ASR_MODEL`, `ILMU_TTS_MODEL`, `ILMU_TTS_VOICE` | ILMU endpoint and models (defaults in `.env.example`) |
+| `ILMU_DAILY_LIMIT` | Max ILMU calls per day (Malaysia time). Default 300 |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Supabase project. Empty = local JSON store |
+| `SUPABASE_SCHEMA` | `tuah` when sharing a Supabase project with another app |
+
+### Database
+
+Run [`supabase/schema.sql`](supabase/schema.sql) once in the Supabase SQL editor. It
+creates everything in its own `tuah` schema. Then add `tuah` under
+Settings → API → Exposed schemas and set `SUPABASE_SCHEMA=tuah`.
+
+## Project layout
+
+```
+src/app/            screens (/, /rumah, /tugasan, /dapur, /cuaca, /alat) and API routes
+src/lib/ai/         brain switch, offline brain, ILMU client, tools, usage log
+src/lib/live.ts     MET Malaysia weather and JAKIM prayer times
+src/lib/auth/pin.ts parent PIN
+supabase/schema.sql database
+docs/PHASES.md      build plan and progress
+docs/DEMO.md        2-minute demo script
+```

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { brainMode, ILMU } from "@/lib/ai/config";
 import { usingSupabase } from "@/lib/db";
+import { usageSummary } from "@/lib/ai/usage";
 
 export const dynamic = "force-dynamic";
 
@@ -14,5 +15,7 @@ export async function GET() {
     models: mode === "ilmu"
       ? { chat: ILMU.chatModel, asr: ILMU.asrModel, tts: ILMU.ttsModel, voice: ILMU.ttsVoice }
       : null,
+    // Counts only (calls, tokens, characters, bytes): never what was said.
+    ilmu_usage: await usageSummary().catch(() => null),
   });
 }

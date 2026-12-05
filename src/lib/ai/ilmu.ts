@@ -1,6 +1,7 @@
 import "server-only";
 import { ILMU } from "./config";
 import { systemPrompt } from "./prompt";
+import { recordUsage } from "./usage";
 import { runTool, TOOL_SPECS, type ToolContext } from "./tools";
 
 /**
@@ -52,6 +53,10 @@ export async function ilmuBrain(
       }),
     });
     const data = await res.json();
+    await recordUsage({
+      kind: "chat", model: ILMU.chatModel,
+      prompt_tokens: data.usage?.prompt_tokens ?? 0, completion_tokens: data.usage?.completion_tokens ?? 0,
+    });
     const msg = data.choices?.[0]?.message ?? {};
     const calls: ToolCall[] = msg.tool_calls ?? [];
     if (!calls.length) {
@@ -80,6 +85,7 @@ export async function ilmuTranscribe(audio: Blob, filename: string, hint: string
   if (hint) form.append("prompt", hint);
   const res = await ilmuFetch("/audio/transcriptions", { method: "POST", headers: headers(), body: form }, 60_000);
   const data = await res.json();
+  await recordUsage({ kind: "asr", model: ILMU.asrModel, bytes: audio.size });
   return String(data.text ?? "").trim();
 }
 
@@ -97,7 +103,9 @@ export async function ilmuSpeak(text: string): Promise<ArrayBuffer> {
       pronunciation_dictionary: { TUAH: "tu-ah", Tuah: "tu-ah", ILMU: "il-mu", MET: "met" },
     }),
   });
-  return res.arrayBuffer();
+  const audio = await res.arrayBuffer();
+  await recordUsage({ kind: "tts", model: ILMU.ttsModel, chars: Math.min(text.length, 1000), bytes: audio.byteLength });
+  return audio;
 }
 
 /**
@@ -128,6 +136,10 @@ export async function ilmuCheckPhoto(task: string, imageDataUrl: string): Promis
     }),
   }, 60_000);
   const data = await res.json();
+  await recordUsage({
+    kind: "vision", model: ILMU.chatModel, bytes: imageDataUrl.length,
+    prompt_tokens: data.usage?.prompt_tokens ?? 0, completion_tokens: data.usage?.completion_tokens ?? 0,
+  });
   const raw = String(data.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "");
   const json = raw.match(/\{[\s\S]*\}/)?.[0];
   try {

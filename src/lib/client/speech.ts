@@ -64,12 +64,12 @@ export async function recordAudio(): Promise<{ stop: () => void; result: Promise
 let current: HTMLAudioElement | null = null;
 
 /** Speak a reply. Tries ILMU TTS first when enabled, then the browser voice. Resolves when done. */
-export async function speak(text: string, useIlmu: boolean): Promise<void> {
+export async function speak(text: string, useIlmu: boolean, memberId = ""): Promise<void> {
   stopSpeaking();
   if (useIlmu) {
     try {
       const res = await fetch("/api/tuah/speak", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }),
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, memberId }),
       });
       if (res.ok) {
         const url = URL.createObjectURL(await res.blob());

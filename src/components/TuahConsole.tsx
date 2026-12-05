@@ -81,7 +81,7 @@ export function TuahConsole() {
       if (data.tools?.length) reloadMembers();
       if (voiceOn) {
         setOrb("speak");
-        await speak(data.reply, ilmu);
+        await speak(data.reply, ilmu, speaker.id);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Ralat");
@@ -92,6 +92,7 @@ export function TuahConsole() {
 
   async function talk() {
     if (stopRef.current) { stopRef.current(); return; }
+    if (!speaker) return;
     if (locked) { askPin(); return; }
     setError("");
     stopSpeaking();
@@ -105,6 +106,7 @@ export function TuahConsole() {
         setOrb("think");
         const form = new FormData();
         form.append("audio", blob, "ucapan.webm");
+        form.append("memberId", speaker.id);
         const res = await fetch("/api/tuah/listen", { method: "POST", body: form });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Tak dapat dengar.");
@@ -140,12 +142,12 @@ export function TuahConsole() {
       <header className="flex items-center justify-between gap-3">
         <div className="flex items-baseline gap-2">
           <h1 className="text-2xl font-extrabold tracking-tight">TUAH</h1>
-          <span className="text-sm text-tx3">pembantu keluarga</span>
+          <span className="hidden text-sm text-tx3 sm:inline">pembantu keluarga</span>
         </div>
         <div className="flex items-center gap-2">
           {status && (
             <span
-              className={`rounded-full border px-3 py-1 text-xs font-semibold ${ilmu ? "border-holo/40 text-holo" : "border-edge text-tx2"}`}
+              className={`whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold ${ilmu ? "border-holo/40 text-holo" : "border-edge text-tx2"}`}
               title={ilmu ? "Otak, pendengaran dan suara guna ILMU" : "Otak luar talian + suara pelayar. Tambah ILMU_API_KEY untuk ILMU."}
             >
               Otak: {ilmu ? "ILMU" : "Luar talian"}
@@ -153,7 +155,7 @@ export function TuahConsole() {
           )}
           <button
             onClick={toggleVoice}
-            className="glass rounded-full px-3 py-1 text-xs font-semibold text-tx2"
+            className="glass whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold text-tx2"
             aria-pressed={voiceOn}
           >
             Suara {voiceOn ? "on" : "off"}
@@ -185,13 +187,13 @@ export function TuahConsole() {
 
       <section aria-label="Perbualan" className="mt-4 flex flex-1 flex-col gap-3">
         {turns.length === 0 && (
-          <div className="flex flex-wrap justify-center gap-2">
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0">
             {SUGGESTIONS.map((s) => (
               <button
                 key={s}
                 onClick={() => ask(s)}
                 disabled={busy || !speaker}
-                className="glass rounded-full px-3 py-2 text-sm text-tx2 hover:text-tx disabled:opacity-50"
+                className="glass shrink-0 whitespace-nowrap rounded-full px-3 py-2 text-sm text-tx2 hover:text-tx disabled:opacity-50"
               >
                 {s}
               </button>

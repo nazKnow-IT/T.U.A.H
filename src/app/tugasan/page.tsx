@@ -49,6 +49,7 @@ export default function TugasanPage() {
   return (
     <Screen title="Tugasan" sub="Siapkan tugasan, kumpul mata">
       <Card title="Kedudukan">
+        {!board && <Empty>Memuat...</Empty>}
         <ol className="flex flex-col gap-2">
           {ranked.map((m, i) => (
             <li key={m.id} className="flex items-center gap-3">
@@ -72,7 +73,7 @@ export default function TugasanPage() {
         ))}
       </div>
 
-      <Card title={`Belum siap (${todo.length})`} className="mt-3">
+      <Card title={board ? `Belum siap (${todo.length})` : "Belum siap"} className="mt-3">
         {!board ? <Empty>Memuat...</Empty> : todo.length === 0 ? <Empty>Semua siap. Hebat!</Empty> : (
           <ul className="divide-y divide-edge">
             {todo.map((c) => (

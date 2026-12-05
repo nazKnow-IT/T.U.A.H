@@ -7,6 +7,7 @@ import { brainMode, type BrainMode } from "./config";
 import { ilmuBrain } from "./ilmu";
 import { offlineBrain } from "./offline";
 import type { ToolContext } from "./tools";
+import { overDailyLimit } from "./usage";
 
 export type TuahAnswer = { reply: string; tools: string[]; brain: BrainMode; fellBack?: boolean };
 
@@ -38,7 +39,7 @@ export async function askTuah(ctx: ToolContext, text: string): Promise<TuahAnswe
     .map((m) => ({ role: m.role, text: m.text }));
 
   let answer: TuahAnswer;
-  if (brainMode() === "ilmu") {
+  if (brainMode() === "ilmu" && !(await overDailyLimit())) {
     try {
       answer = { ...(await ilmuBrain(ctx, text, history)), brain: "ilmu" };
     } catch (e) {

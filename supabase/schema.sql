@@ -134,3 +134,19 @@ revoke all on schema tuah from public, anon, authenticated;
 grant usage on schema tuah to service_role;
 grant all on all tables in schema tuah to service_role;
 alter default privileges in schema tuah grant all on tables to service_role;
+
+-- ILMU usage log: one row per ILMU call, to watch the credit. No audio or text is stored.
+create table if not exists tuah.ilmu_usage (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null check (kind in ('chat', 'asr', 'tts', 'vision')),
+  model text not null,
+  prompt_tokens integer not null default 0,
+  completion_tokens integer not null default 0,
+  chars integer not null default 0,
+  bytes integer not null default 0,
+  ok boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create index if not exists ilmu_usage_created on tuah.ilmu_usage(created_at);
+alter table tuah.ilmu_usage enable row level security;
+grant all on tuah.ilmu_usage to service_role;

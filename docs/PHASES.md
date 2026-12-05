@@ -58,10 +58,15 @@ to ILMU for chat, speech-to-text, text-to-speech and vision. No code change need
 - [ ] **Claude:** test each part: chat + tools (`ilmu-mini-v3.3`), STT (`ilmu-asr-v4.2`),
       TTS (`ilmu-tts-v2.1`), photo checks (mini), receipt OCR (`ilmu-vision-v1.3`)
 - [ ] Tune the Malay system prompt and pronunciation dictionary
+- [x] **Ready before the key:** every ILMU call is logged in `tuah.ilmu_usage` (counts only, no
+      audio or text), shown on `/api/status`; daily cap `ILMU_DAILY_LIMIT` (default 300), past it
+      Tuah uses the offline brain + browser speech. ILMU speak/listen need a family member (and PIN)
 - [ ] Watch the RM 20 credit (usage log on `/api/status`)
 
 ## Phase 5 — Real family + submission (Sun 6 – Mon 7 Dec) · You + Claude
 - [ ] **You:** each family member uses Tuah for a day (this is the "real user" proof)
-- [ ] **Claude:** fix what they hit, polish, README with screenshots
-- [ ] **You:** record the 2-minute demo (script is in the blueprint)
+- [x] **Claude:** phone-size polish (header, suggestions row, sticky ask box, no "0" while loading)
+- [x] **Claude:** `README.md` with screenshots, `docs/DEMO.md` 2-minute demo script
+- [ ] **Claude:** fix what the family hits
+- [ ] **You:** record the 2-minute demo (script: `docs/DEMO.md`)
 - [ ] Submit: live link + GitHub repo + video + proof, before **7 Dec 11 PM**
