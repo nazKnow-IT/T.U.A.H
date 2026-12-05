@@ -45,8 +45,8 @@ to ILMU for chat, speech-to-text, text-to-speech and vision. No code change need
 - [x] GitHub repo: https://github.com/nazKnow-IT/T.U.A.H (Phases 0–2 pushed)
 - [x] Supabase: free plan was full (2 projects), so TUAH lives in its own `tuah` schema inside the
       dapurkita project. Schema created (9 tables, RLS on, server-only access)
-- [ ] **You:** dapurkita > Settings > API: add `tuah` to Exposed schemas; paste the service_role key
-      into `.env.local` (and later Vercel) as `SUPABASE_SERVICE_ROLE_KEY`, with `SUPABASE_SCHEMA=tuah`
+- [x] `tuah` exposed in Data API, secret key in `.env.local`. Tested: app runs on Supabase, data
+      saves; the public (anon) key gets "permission denied for schema tuah"
 - [ ] **You:** import the repo into Vercel → I set env vars and deploy
 - [ ] Live link works on your phone
 
