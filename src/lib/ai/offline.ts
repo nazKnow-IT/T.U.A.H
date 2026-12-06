@@ -1,4 +1,5 @@
 import "server-only";
+import { findPlace } from "../places";
 import { runTool, type ToolContext } from "./tools";
 
 /**
@@ -6,7 +7,8 @@ import { runTool, type ToolContext } from "./tools";
  * the ILMU brain uses. It keeps the app usable (and demo-able) before the ILMU key arrives.
  */
 
-type Reply = { reply: string; tools: string[] };
+/** final: a sure answer the ILMU brain should not second-guess (e.g. unknown place). */
+type Reply = { reply: string; tools: string[]; final?: boolean };
 type Row = Record<string, unknown>;
 
 const list = (xs: string[]) =>
@@ -33,6 +35,24 @@ export async function offlineBrain(ctx: ToolContext, raw: string): Promise<Reply
   // Emergency first.
   if (/\b(kebakaran|terbakar|api marak|kemalangan|pengsan|sesak nafas|tolong!|kecemasan)\b/.test(t)) {
     return { reply: "Ini kecemasan. Hubungi 999 sekarang, dan beritahu orang dewasa berdekatan.", tools: [] };
+  }
+
+  // Location: "kami tinggal di Ipoh", "tukar lokasi ke Johor Bahru", "lokasi kita kat mana?"
+  if (/\b(tinggal|duduk|pindah|lokasi|kawasan rumah|moved?|live|living|location)\b/.test(t)) {
+    const place = findPlace(text);
+    if (place && !/\?$/.test(t)) {
+      const { tool, out } = await call("set_location", { place: place.name });
+      const o = out as Row;
+      if (o.ok) return { reply: `Baik, lokasi keluarga kini ${o.kawasan}, ${o.negeri}. Cuaca dan waktu solat ikut kawasan ini.`, tools: [tool] };
+    }
+    if (!place && /\b(tinggal|duduk|pindah|moved?|live|living) (di|ke|kat|dekat|to|in)\b|\blokasi ke\b/.test(t)) {
+      return { reply: "Tuah tak kenal tempat itu. Sebut nama daerah atau bandar di Malaysia, contohnya Shah Alam, Ipoh atau Kota Kinabalu.", tools: [], final: true };
+    }
+    if (/\blokasi\b/.test(t) || /\btinggal\b.*\b(mana|apa)\b/.test(t)) {
+      const { tool, out } = await call("get_location");
+      const o = out as Row;
+      return { reply: `Lokasi keluarga: ${o.kawasan}, ${o.negeri} (zon solat ${o.zon_solat}). Nak tukar, sebut "kami tinggal di" dan nama bandar.`, tools: [tool] };
+    }
   }
 
   // Bought something: "dah beli telur dan susu"

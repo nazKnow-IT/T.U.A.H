@@ -147,7 +147,7 @@ export type Board = {
 };
 
 export type Live = {
-  district: string; zone: string;
+  district: string; state: string; zone: string;
   forecast: { date: string; morning: string; afternoon: string; night: string; summary: string; when: string; min: number; max: number }[] | null;
   warnings: { title: string; from: string; to: string; text: string }[] | null;
   prayer: { date: string; hijri: string; times: { key: string; name: string; time: string }[]; next: { name: string; time: string } | null } | null;
@@ -206,10 +206,16 @@ export function useBoard() {
 export function useLive() {
   const [live, setLive] = useState<Live | null>(null);
   const [failed, setFailed] = useState(false);
+  const [version, setVersion] = useState(0);
   useEffect(() => {
-    fetch("/api/live").then((r) => r.json()).then(setLive).catch(() => setFailed(true));
-  }, []);
-  return { live, failed };
+    let alive = true;
+    fetch("/api/live", { cache: "no-store" }).then((r) => r.json())
+      .then((d) => { if (alive) { setLive(d); setFailed(false); } })
+      .catch(() => alive && setFailed(true));
+    return () => { alive = false; };
+  }, [version]);
+  const reload = useCallback(() => setVersion((v) => v + 1), []);
+  return { live, failed, reload };
 }
 
 export function Toast({ flash, error }: { flash: string; error: string }) {

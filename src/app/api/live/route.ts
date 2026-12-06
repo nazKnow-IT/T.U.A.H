@@ -12,6 +12,7 @@ export async function GET() {
   ]);
   return NextResponse.json({
     district: family.district,
+    state: family.state,
     zone: family.prayer_zone,
     forecast: fc.status === "fulfilled" ? fc.value : null,
     warnings: warn.status === "fulfilled" ? warn.value : null,

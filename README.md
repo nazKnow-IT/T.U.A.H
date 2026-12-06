@@ -28,11 +28,14 @@ Built for **ILMUcode: Jom Bina** (1–7 Dec 2026).
 - **Dapur:** pantry with low-stock and expiry flags, a shared shopping list, and recipe
   ideas from what is in stock (10 Malaysian dishes built in).
 - **Cuaca:** MET Malaysia 7-day forecast and warnings for the family's state
-  (api.data.gov.my), plus today's prayer times (JAKIM e-Solat).
+  (api.data.gov.my), plus prayer times for today and the week ahead (JAKIM e-Solat).
+- **Lokasi:** anyone in the family can set where they live, on the Cuaca screen or by voice
+  (*"Kami tinggal di Ipoh"*). All 168 MET districts are mapped to their state and JAKIM zone,
+  and common towns (Shah Alam, Bangi, Georgetown...) are understood.
 - **Alat:** appliances with warranty end and next service date.
 
-Tuah has 24 tools (add chore, complete chore, add to shopping list, mark bought, set pantry
-quantity, weather, prayer times, recipes, set reminder, add event, and more). The same tools
+Tuah has 26 tools (add chore, complete chore, add to shopping list, mark bought, set pantry
+quantity, weather, prayer times, recipes, set reminder, add event, set location, and more). The same tools
 are used by voice, by text and by the buttons on each screen.
 
 ## Two brains, one app

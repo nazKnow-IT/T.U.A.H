@@ -64,6 +64,10 @@ to ILMU for chat, speech-to-text, text-to-speech and vision. No code change need
 - [x] Clear commands ("dah beli", "dah siap", "tambah ... senarai", "ingatkan") use the exact
       command parser even with ILMU, because mini sometimes said "done" without doing it
 - [ ] Receipt OCR (`ilmu-vision-v1.3`): not built, optional
+- [x] Prayer times for esok / lusa / up to 6 days (e-Solat week data)
+- [x] **Lokasi**: anyone in the family sets the location (Cuaca screen or voice, "kami tinggal di
+      Ipoh"). 168 MET districts mapped to state + JAKIM zone (`src/lib/places.ts`); weather,
+      warnings and prayer times follow it
 - [x] **Ready before the key:** every ILMU call is logged in `tuah.ilmu_usage` (counts only, no
       audio or text), shown on `/api/status`; daily cap `ILMU_DAILY_LIMIT` (default 300), past it
       Tuah uses the offline brain + browser speech. ILMU speak/listen need a family member (and PIN)

@@ -9,8 +9,8 @@ import { offlineBrain } from "./offline";
 import type { ToolContext } from "./tools";
 import { overDailyLimit } from "./usage";
 
-const COMMAND_RE = /\b(dah|sudah|siap|selesai|tambah|masukkan|ingatkan|nak beli|kena beli)\b|^(tolong )?beli\b/;
-const ACTION_TOOLS = new Set(["mark_bought", "complete_chore", "add_to_shopping_list", "set_reminder"]);
+const COMMAND_RE = /\b(dah|sudah|siap|selesai|tambah|masukkan|ingatkan|nak beli|kena beli|tinggal|duduk|pindah|lokasi|moved?|live in|living in)\b|^(tolong )?beli\b/;
+const ACTION_TOOLS = new Set(["mark_bought", "complete_chore", "add_to_shopping_list", "set_reminder", "set_location"]);
 
 export type TuahAnswer = { reply: string; tools: string[]; brain: BrainMode; fellBack?: boolean };
 
@@ -50,7 +50,9 @@ export async function askTuah(ctx: ToolContext, text: string): Promise<TuahAnswe
   // through the exact command parser even with ILMU: it never claims a change it did not make.
   if (useIlmu && COMMAND_RE.test(text.toLowerCase())) {
     const quick = await offlineBrain(ctx, text);
-    if (quick.tools.some((t) => ACTION_TOOLS.has(t))) answer = { ...quick, brain: "offline" };
+    if (quick.final || quick.tools.some((t) => ACTION_TOOLS.has(t))) {
+      answer = { reply: quick.reply, tools: quick.tools, brain: "offline" };
+    }
   }
 
   if (answer) {

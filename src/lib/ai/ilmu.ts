@@ -18,6 +18,7 @@ const FAMILY_RE = new RegExp([
   "ribut", "servis", "waranti", "alat", "aircond", "ingatkan", "peringatan", "acara", "jadual",
   "kalendar", "markah", "mata", "hari ini", "harini", "apa cerita", "siap", "selesai", "tambah",
   "shopping", "pantry", "recipe", "cook", "weather", "prayer", "remind", "points", "today",
+  "lokasi", "tinggal", "pindah", "location", "moved", "live in",
 ].join("|"));
 
 /** The question names a day other than today. */

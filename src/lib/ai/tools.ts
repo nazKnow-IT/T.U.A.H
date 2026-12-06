@@ -1,6 +1,7 @@
 import "server-only";
 import { table } from "../db";
 import { forecast, nextPrayer, prayerTimes, warnings } from "../live";
+import { findPlace } from "../places";
 import { suggest } from "../recipes";
 import { daysUntil, myDate, myIso, myLongDate, myTime, addMonths } from "../time";
 import type {
@@ -233,6 +234,26 @@ export const TOOLS: Record<string, ToolFn> = {
     }));
   },
 
+  async get_location(ctx) {
+    return { kawasan: ctx.family.district, negeri: ctx.family.state, zon_solat: ctx.family.prayer_zone };
+  },
+
+  /** Any family member may change where the family lives; weather and prayer times follow. */
+  async set_location(ctx, args) {
+    const place = findPlace(str(args.place));
+    if (!place) {
+      return { error: `Tuah tak kenal "${str(args.place)}". Sebut nama daerah atau bandar, contohnya Petaling, Johor Bahru atau Kota Kinabalu.` };
+    }
+    const updated = await table<Family>("families").update(ctx.familyId, {
+      district: place.name, state: place.state, prayer_zone: place.zone,
+    });
+    Object.assign(ctx.family, { district: place.name, state: place.state, prayer_zone: place.zone });
+    return {
+      ok: Boolean(updated), kawasan: place.name, negeri: place.state, zon_solat: place.zone,
+      ditukar_oleh: ctx.speaker.name,
+    };
+  },
+
   async get_weather(ctx, args) {
     try {
       const [days, warn] = await Promise.all([forecast(ctx.family.district), warnings(ctx.family.state).catch(() => [])]);
@@ -351,6 +372,8 @@ const s = (description: string) => ({ type: "string", description });
 
 export const TOOL_SPECS = [
   ["get_time", "Tarikh dan masa sekarang di Malaysia.", obj({})],
+  ["get_location", "Lokasi keluarga sekarang: daerah, negeri dan zon waktu solat.", obj({})],
+  ["set_location", "Tukar lokasi keluarga (sesiapa dalam keluarga boleh). Cuaca dan waktu solat ikut lokasi baru.", obj({ place: s("Nama daerah atau bandar, contoh: Johor Bahru, Shah Alam, Ipoh") }, ["place"])],
   ["get_today_summary", "Ringkasan hari ini: tugasan, acara, stok rendah, alat perlu servis, peringatan, cuaca dan waktu solat.", obj({})],
   ["list_events", "Senarai acara keluarga dalam beberapa hari akan datang.", obj({ start_in_days: { type: "integer", description: "Mula dari berapa hari lagi: 0 = hari ini, 1 = esok" }, days: { type: "integer", description: "Bilangan hari, lalai 7" } })],
   ["add_event", "Tambah acara ke kalendar keluarga.", obj({ title: s("Tajuk"), date: s("YYYY-MM-DD"), time: s("HH:MM 24 jam"), member: s("Nama ahli, jika untuk seorang"), location: s("Tempat") }, ["title", "date"])],
