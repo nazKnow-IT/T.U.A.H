@@ -1,27 +1,35 @@
 # TUAH: 2-minute demo script
 
-Record on a phone, holding it upright, at https://tuah-five.vercel.app. Have the sound on.
-Before recording: set the parent PIN once, open each screen once so the data is warm, and
-put 1–2 real chores on the board for Kakak or Adik.
+Record on a phone, held upright, at https://tuah-five.vercel.app. Sound on: Tuah speaks with
+the ILMU voice.
+
+**Before recording**
+- Set the parent PIN once (pick Mak). Set your real location on **Cuaca → Lokasi keluarga**.
+- Open each screen once so the data is warm. Make sure Kakak has 1–2 chores, one with photo proof.
+- Check the badge at the top of the Tuah screen says **Otak: ILMU**.
+- Have ready: a real photo of folded clothes, and one unrelated photo (e.g. a screenshot).
+- If the receipt scan is in the app: a real grocery receipt.
 
 | Time | On screen | Say / do |
 |---|---|---|
-| 0:00–0:15 | Tuah orb | "Ini Tuah, pembantu suara untuk keluarga Malaysia. Satu orb untuk satu rumah: Mak, Ayah, Kakak, Adik, Tok." Tap two names so the orb changes colour. |
-| 0:15–0:35 | Tuah, as Kakak | Tap the orb: **"Apa cerita hari ini?"** Tuah reads the day: chores, weather, next prayer. |
-| 0:35–0:55 | Tuah → Tugasan | Tap the orb: **"Dah siap sapu lantai."** Tuah gives points. Open **Tugasan**: chore ticked, Kakak up the leaderboard. Show the photo-proof button on a chore that needs it. |
-| 0:55–1:15 | Tuah → Dapur | **"Tambah gula dan tepung dalam senarai."** Open **Dapur**: both on the list, low-stock items flagged, tap "Dah beli". Back on Tuah: **"Nak masak apa malam ni?"** → a recipe from what is in stock. |
-| 1:15–1:30 | Cuaca | **"Bila waktu maghrib?"** then open **Cuaca**: MET Malaysia forecast and warnings for Selangor, JAKIM prayer times. "Data rasmi kerajaan, terus dari data.gov.my dan e-Solat." |
-| 1:30–1:40 | Alat | Open **Alat**: "Aircond kena servis hari ini, waranti tinggal 95 hari." Tap "Dah servis". |
-| 1:40–1:50 | Speaker picker | Tap **Mak**: the PIN box appears. "Ibu bapa ada PIN, jadi anak tak boleh ubah tugasan sendiri." |
-| 1:50–2:00 | Tuah orb | "Tuah jalan tanpa kunci API, dan bila ada ILMU, otak, telinga dan suara dia terus guna ILMU. Tuah: untuk keluarga Malaysia." |
+| 0:00–0:12 | Tuah orb | "Ini Tuah, pembantu suara keluarga Malaysia, dikuasakan ILMU." Point at **Otak: ILMU**. Tap Mak, Kakak, Adik: the orb changes colour for each person. |
+| 0:12–0:30 | Tuah, as Kakak | Tap the orb: **"Apa cerita hari ini?"** Tuah answers aloud with the ILMU voice: my chores, next prayer, weather. "ILMU dengar, faham dan bercakap dalam Bahasa Melayu." |
+| 0:30–0:50 | Tuah → Tugasan | **"Dah siap sapu lantai."** Points go up. Open **Tugasan**, tap the camera on "Lipat kain": upload the **unrelated photo** → *rejected* ("bukan foto hasil lipat kain"). Upload the **real photo** → accepted, points added. "ILMU Vision semak bukti, anak tak boleh tipu." |
+| 0:50–1:10 | Tuah → Dapur | **"Tambah gula dan tepung dalam senarai."** Open **Dapur**: on the list, low stock flagged. **"Nak masak apa malam ni?"** → a recipe from what is in stock. |
+| *(optional)* | Dapur | Tap **Imbas resit**, photograph the receipt: ILMU reads the items, tap **Kemas kini stok**: pantry goes up, items leave the list. Cut 0:50–1:10 shorter if you use this. |
+| 1:10–1:30 | Tuah → Cuaca | **"Kami tinggal di Ipoh."** Open **Cuaca**: forecast and prayer times change to Kinta, Perak. "Data rasmi MET Malaysia dan JAKIM e-Solat, ikut daerah keluarga." Then say **"Kami tinggal di …"** your real town to switch back. |
+| 1:30–1:40 | Alat | Read out the top appliance: when its service is due and how long the warranty has left. Tap **Dah servis**. |
+| 1:40–1:50 | Speaker picker | Tap **Mak**: the PIN box appears. "Ibu bapa ada PIN. Data keluarga hanya di pelayan, gambar tidak disimpan." |
+| 1:50–2:00 | Tuah orb | "Kalau ILMU tak dapat dihubungi, Tuah terus berfungsi dengan otak luar talian. Tuah: untuk keluarga Malaysia." |
 
-## Proof shots to add (real family)
+## Real-family proof (record separately, add to the submission)
 
 - A family member (not you) talking to Tuah, 5–10 s.
 - The leaderboard after a real day of use.
-- If the ILMU key is on: the badge says **Otak: ILMU**; show one voice question answered by ILMU.
+- `/api/status` showing real ILMU usage (it shows counts only, never what was said).
 
-## Fallbacks while recording
+## If something goes wrong while recording
 
-- Voice does not catch the words: type the same sentence in the box. It goes through the same brain.
-- Browser voice sounds robotic: say "Suara ILMU lebih asli bila kunci ditambah."
+- Voice misses the words: type the same sentence in the box. It goes to the same brain.
+- ILMU slow or down: the answer still comes from the offline brain; keep recording.
+- A photo is wrongly rejected: retake it closer and brighter.

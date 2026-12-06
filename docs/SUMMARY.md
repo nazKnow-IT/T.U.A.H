@@ -31,7 +31,8 @@ usually Mak's:
 - **Rumah:** today at a glance: next prayer, weather, events, reminders.
 - **Tugasan:** chores with points and a family leaderboard, photo proof, chores that repeat.
 - **Dapur:** pantry stock with low/expiry flags, shared shopping list, recipe ideas from what is in stock.
-- **Cuaca:** official MET Malaysia forecast and warnings, JAKIM e-Solat prayer times.
+- **Cuaca:** official MET Malaysia forecast and warnings, JAKIM e-Solat prayer times (today and
+  the week ahead), for the family's own district. Anyone can change the location, by screen or voice.
 - **Alat:** appliances with warranty and service due dates.
 
 ## How it solves it
@@ -50,19 +51,24 @@ usually Mak's:
 - **Next.js 16 + React 19 + TypeScript + Tailwind**, hosted on **Vercel** (Singapore).
 - **Supabase** (Postgres) for the family's data. Only the server can read it.
 - **Two brains, one app:**
-  - **No API key:** an offline Malay brain plus the browser's own voice. It works today.
-  - **With the ILMU key:** ILMU handles chat (`ilmu-mini`), listening (`ilmu-asr`),
-    speaking (`ilmu-tts`) and checking photos. No code change.
-- 24 "tools" (add chore, mark bought, weather, prayer, recipes…), used by voice, text
-  and buttons alike.
+  - **ILMU (live now):** chat with tools (`ilmu-mini-v3.3`), listening (`ilmu-asr-v4.2`),
+    speaking (`ilmu-tts-v2.1`) and photo checks (`ilmu-vision-v1.3`). Tested: chat 1–3 s,
+    speech 1.4 s, listening word-perfect in 0.8 s, photo check 0.9 s.
+  - **No key or ILMU down:** an offline Malay brain plus the browser's own voice, so Tuah keeps working.
+- Clear commands ("dah beli", "dah siap", "kami tinggal di …") go through an exact parser, so
+  Tuah never says something is done when it isn't.
+- 26 "tools" (add chore, mark bought, weather, prayer, recipes, set location…), used by voice,
+  text and buttons alike.
 - A daily limit on ILMU calls, so the RM 20 credit can't run out.
 
 ## Where we are
 
 - [x] Phases 0–3: app built, all 6 screens, live on Vercel with Supabase
-- [x] Phase 4 prep: ILMU usage log and daily limit (waiting for the ILMU key)
+- [x] Phase 4: ILMU switched on and tested (chat, listening, speaking, photo check), usage log
+      and daily limit
+- [x] Prayer times for the week ahead; family location for all 168 MET districts
 - [x] README, screenshots, demo script
-- [ ] Add the ILMU key (`.env.local` + Vercel), then test voice with ILMU
+- [ ] Test voice on real phones (Android Chrome, iPhone Safari)
 - [ ] Real family uses Tuah for a day (proof for judges)
 - [ ] Record the 2-minute demo (`docs/DEMO.md`)
 - [ ] Submit: live link + repo + video + proof, before **7 Dec 11 PM**
