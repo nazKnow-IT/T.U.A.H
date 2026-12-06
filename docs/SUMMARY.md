@@ -31,6 +31,7 @@ usually Mak's:
 - **Rumah:** today at a glance: next prayer, weather, events, reminders.
 - **Tugasan:** chores with points and a family leaderboard, photo proof, chores that repeat.
 - **Dapur:** pantry stock with low/expiry flags, shared shopping list, recipe ideas from what is in stock.
+  Snap a shop receipt and ILMU reads it: the pantry goes up, bought items leave the list.
 - **Cuaca:** official MET Malaysia forecast and warnings, JAKIM e-Solat prayer times (today and
   the week ahead), for the family's own district. Anyone can change the location, by screen or voice.
 - **Alat:** appliances with warranty and service due dates.

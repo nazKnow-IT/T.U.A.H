@@ -8,7 +8,7 @@ the ILMU voice.
 - Open each screen once so the data is warm. Make sure Kakak has 1–2 chores, one with photo proof.
 - Check the badge at the top of the Tuah screen says **Otak: ILMU**.
 - Have ready: a real photo of folded clothes, and one unrelated photo (e.g. a screenshot).
-- If the receipt scan is in the app: a real grocery receipt.
+- A real grocery receipt for the receipt scan.
 
 | Time | On screen | Say / do |
 |---|---|---|

@@ -63,7 +63,8 @@ to ILMU for chat, speech-to-text, text-to-speech and vision. No code change need
       the last 15 min of chat is sent (old answers were being copied); replies trimmed for speech
 - [x] Clear commands ("dah beli", "dah siap", "tambah ... senarai", "ingatkan") use the exact
       command parser even with ILMU, because mini sometimes said "done" without doing it
-- [ ] Receipt OCR (`ilmu-vision-v1.3`): not built, optional
+- [x] Receipt scan (`ilmu-vision-v1.3`) on Dapur: reads items and quantities, matches them to
+      the pantry and shopping list, family confirms before saving. Tested on a Mydin receipt
 - [x] Prayer times for esok / lusa / up to 6 days (e-Solat week data)
 - [x] **Lokasi**: anyone in the family sets the location (Cuaca screen or voice, "kami tinggal di
       Ipoh"). 168 MET districts mapped to state + JAKIM zone (`src/lib/places.ts`); weather,

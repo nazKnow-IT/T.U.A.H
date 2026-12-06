@@ -26,7 +26,9 @@ Built for **ILMUcode: Jom Bina** (1–7 Dec 2026).
 - **Tugasan:** chores with points and a leaderboard. Photo proof for chores that need it.
   Daily and weekly chores come back by themselves. Parents add chores.
 - **Dapur:** pantry with low-stock and expiry flags, a shared shopping list, and recipe
-  ideas from what is in stock (10 Malaysian dishes built in).
+  ideas from what is in stock (10 Malaysian dishes built in). **Imbas resit:** photograph a
+  shop receipt, ILMU Vision reads the items, the family checks the list, the pantry goes up
+  and bought items leave the shopping list.
 - **Cuaca:** MET Malaysia 7-day forecast and warnings for the family's state
   (api.data.gov.my), plus prayer times for today and the week ahead (JAKIM e-Solat).
 - **Lokasi:** anyone in the family can set where they live, on the Cuaca screen or by voice
@@ -48,6 +50,7 @@ TUAH works with **no API key at all**, and switches to ILMU when a key is added.
 | Listening | Browser speech recognition (ms-MY) | `ilmu-asr-v4.2` |
 | Speaking | Browser voice | `ilmu-tts-v2.1` |
 | Photo proof | Accepted | Checked by ILMU vision |
+| Receipt scan | Not available (add items by hand) | Read by ILMU vision |
 
 If ILMU cannot be reached, Tuah falls back to the offline brain and says so. Every ILMU
 call is logged (counts only, no audio or text) and there is a daily cap
