@@ -13,7 +13,7 @@ export async function GET() {
     speech: mode === "ilmu" ? "ilmu" : "browser",
     store: usingSupabase ? "supabase" : "local",
     models: mode === "ilmu"
-      ? { chat: ILMU.chatModel, asr: ILMU.asrModel, tts: ILMU.ttsModel, voice: ILMU.ttsVoice }
+      ? { chat: ILMU.chatModel, vision: ILMU.visionModel, asr: ILMU.asrModel, tts: ILMU.ttsModel, voice: ILMU.ttsVoice }
       : null,
     // Counts only (calls, tokens, characters, bytes): never what was said.
     ilmu_usage: await usageSummary().catch(() => null),

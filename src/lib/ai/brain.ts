@@ -9,6 +9,9 @@ import { offlineBrain } from "./offline";
 import type { ToolContext } from "./tools";
 import { overDailyLimit } from "./usage";
 
+const COMMAND_RE = /\b(dah|sudah|siap|selesai|tambah|masukkan|ingatkan|nak beli|kena beli)\b|^(tolong )?beli\b/;
+const ACTION_TOOLS = new Set(["mark_bought", "complete_chore", "add_to_shopping_list", "set_reminder"]);
+
 export type TuahAnswer = { reply: string; tools: string[]; brain: BrainMode; fellBack?: boolean };
 
 export async function contextFor(memberId: string): Promise<ToolContext | null> {
@@ -35,11 +38,24 @@ export async function guardedContext(memberId: string): Promise<{ ctx: ToolConte
 export async function askTuah(ctx: ToolContext, text: string): Promise<TuahAnswer> {
   const msgs = table<Message>("messages");
   const history = (await msgs.list({ family_id: ctx.familyId, member_id: ctx.speaker.id }, "created_at"))
-    .slice(-8)
+    // Only the current conversation: older answers hold stale numbers the model may copy.
+    .filter((m) => Date.now() - new Date(m.created_at).getTime() < 15 * 60_000)
+    .slice(-6)
     .map((m) => ({ role: m.role, text: m.text }));
 
-  let answer: TuahAnswer;
-  if (brainMode() === "ilmu" && !(await overDailyLimit())) {
+  let answer: TuahAnswer | null = null;
+  const useIlmu = brainMode() === "ilmu" && !(await overDailyLimit());
+
+  // Clear commands ("dah beli telur", "dah siap sapu lantai", "tambah gula dalam senarai") go
+  // through the exact command parser even with ILMU: it never claims a change it did not make.
+  if (useIlmu && COMMAND_RE.test(text.toLowerCase())) {
+    const quick = await offlineBrain(ctx, text);
+    if (quick.tools.some((t) => ACTION_TOOLS.has(t))) answer = { ...quick, brain: "offline" };
+  }
+
+  if (answer) {
+    // handled above
+  } else if (useIlmu) {
     try {
       answer = { ...(await ilmuBrain(ctx, text, history)), brain: "ilmu" };
     } catch (e) {

@@ -10,6 +10,37 @@ import { runTool, TOOL_SPECS, type ToolContext } from "./tools";
  */
 
 const MAX_TOOL_ROUNDS = 5;
+
+/** Words that mean the question is about this family's data or asks Tuah to do something. */
+const FAMILY_RE = new RegExp([
+  "tugas", "chore", "kerja rumah", "dapur", "beli", "senarai", "stok", "peti", "luput", "habis",
+  "resipi", "masak", "solat", "subuh", "zohor", "asar", "maghrib", "isyak", "cuaca", "hujan",
+  "ribut", "servis", "waranti", "alat", "aircond", "ingatkan", "peringatan", "acara", "jadual",
+  "kalendar", "markah", "mata", "hari ini", "harini", "apa cerita", "siap", "selesai", "tambah",
+  "shopping", "pantry", "recipe", "cook", "weather", "prayer", "remind", "points", "today",
+].join("|"));
+
+/** Replies are spoken aloud: drop think blocks and markdown, keep plain sentences. */
+function plain(text: string) {
+  return text
+    .replace(/<think>[\s\S]*?<\/think>/g, "")
+    .replace(/\*\*|__|`/g, "")
+    .replace(/^\s*(?:[-*•]|\d+[.)])\s+/gm, "")
+    .replace(/^#+\s*/gm, "")
+    .replace(/\s*\n+\s*/g, " ")
+    .trim();
+}
+
+/** Spoken replies stay short: keep whole sentences up to about 320 characters. */
+function short(text: string, max = 320) {
+  if (text.length <= max) return text;
+  let out = "";
+  for (const s of text.match(/[^.!?]+[.!?]*/g) ?? [text]) {
+    if ((out + s).length > max) break;
+    out += s;
+  }
+  return (out || text.slice(0, max)).trim();
+}
 const headers = () => ({ Authorization: `Bearer ${ILMU.key}` });
 
 type ChatMsg =
@@ -38,6 +69,7 @@ export async function ilmuBrain(
     { role: "user", content: text },
   ];
   const used: string[] = [];
+  let nudged = false;
 
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
     const res = await ilmuFetch("/chat/completions", {
@@ -60,7 +92,17 @@ export async function ilmuBrain(
     const msg = data.choices?.[0]?.message ?? {};
     const calls: ToolCall[] = msg.tool_calls ?? [];
     if (!calls.length) {
-      const reply = String(msg.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+      // Family data or an action, answered without a tool: the answer is a guess, or claims
+      // something was done when it was not. Ask once more, with the tools.
+      if (!nudged && !used.length && FAMILY_RE.test(text.toLowerCase())) {
+        nudged = true;
+        messages.push({
+          role: "user",
+          content: "(Sistem: soalan tadi tentang data atau tindakan keluarga. Panggil tool yang sesuai dahulu, kemudian jawab. Jangan kata sesuatu sudah dibuat tanpa tool.)",
+        });
+        continue;
+      }
+      const reply = short(plain(String(msg.content ?? "")));
       return { reply: reply || "Maaf, Tuah tak dapat jawab sekarang.", tools: used };
     }
     messages.push({ role: "assistant", content: msg.content ?? null, tool_calls: calls });
@@ -110,20 +152,20 @@ export async function ilmuSpeak(text: string): Promise<ArrayBuffer> {
 
 /**
  * Photo proof check: does the photo show this chore done? Uses the chat model with an image
- * (OpenAI-style image_url content). Returns a short Malay reason for the family to see.
+ * (ilmu-vision, OpenAI-style image_url content). Returns a short Malay reason for the family to see.
  */
 export async function ilmuCheckPhoto(task: string, imageDataUrl: string): Promise<{ pass: boolean; reason: string }> {
   const res = await ilmuFetch("/chat/completions", {
     method: "POST",
     headers: { ...headers(), "Content-Type": "application/json" },
     body: JSON.stringify({
-      model: ILMU.chatModel,
+      model: ILMU.visionModel,
       temperature: 0,
       max_tokens: 120,
       messages: [
         {
           role: "system",
-          content: 'Kamu menyemak gambar bukti tugasan rumah. Balas JSON sahaja: {"lulus": true|false, "sebab": "satu ayat pendek dalam Bahasa Melayu"}. Lulus jika gambar munasabah menunjukkan tugasan itu sudah dibuat.',
+          content: 'Kamu menyemak gambar bukti tugasan rumah. Balas JSON sahaja: {"lulus": true|false, "sebab": "satu ayat pendek dalam Bahasa Melayu"}. Lulus hanya jika gambar ialah foto sebenar yang menunjukkan hasil tugasan itu (contoh: kain sudah dilipat, lantai bersih). Gagal jika gambar ialah tangkapan skrin, gambar tiada kaitan, atau tidak jelas.',
         },
         {
           role: "user",
@@ -137,7 +179,7 @@ export async function ilmuCheckPhoto(task: string, imageDataUrl: string): Promis
   }, 60_000);
   const data = await res.json();
   await recordUsage({
-    kind: "vision", model: ILMU.chatModel, bytes: imageDataUrl.length,
+    kind: "vision", model: ILMU.visionModel, bytes: imageDataUrl.length,
     prompt_tokens: data.usage?.prompt_tokens ?? 0, completion_tokens: data.usage?.completion_tokens ?? 0,
   });
   const raw = String(data.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "");

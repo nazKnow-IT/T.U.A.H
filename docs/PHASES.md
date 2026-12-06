@@ -54,10 +54,16 @@ to ILMU for chat, speech-to-text, text-to-speech and vision. No code change need
 - Note: local dev (`.env.local`) uses the same Supabase data as the live site
 
 ## Phase 4 — Switch on ILMU (when the key arrives) · You + Claude
-- [ ] **You:** put the key in `.env.local` and Vercel as `ILMU_API_KEY` (never in chat)
-- [ ] **Claude:** test each part: chat + tools (`ilmu-mini-v3.3`), STT (`ilmu-asr-v4.2`),
-      TTS (`ilmu-tts-v2.1`), photo checks (mini), receipt OCR (`ilmu-vision-v1.3`)
-- [ ] Tune the Malay system prompt and pronunciation dictionary
+- [x] **You:** put the key in `.env.local` and Vercel as `ILMU_API_KEY` (never in chat)
+- [x] **Claude:** tested on Sun 6 Dec: chat + tools (`ilmu-mini-v3.3`, 1–3 s), TTS (`ilmu-tts-v2.1`,
+      mp3 in 1.4 s), STT (`ilmu-asr-v4.2`, word-perfect in 0.8 s), photo check (`ilmu-vision-v1.3`, 0.9 s)
+- [x] Photo check moved from mini to `ilmu-vision-v1.3`: mini passed an app screenshot as
+      "lipat kain" proof, vision rejected it
+- [x] Prompt tuned: always call tools for family data, max 2 short sentences, no markdown; only
+      the last 15 min of chat is sent (old answers were being copied); replies trimmed for speech
+- [x] Clear commands ("dah beli", "dah siap", "tambah ... senarai", "ingatkan") use the exact
+      command parser even with ILMU, because mini sometimes said "done" without doing it
+- [ ] Receipt OCR (`ilmu-vision-v1.3`): not built, optional
 - [x] **Ready before the key:** every ILMU call is logged in `tuah.ilmu_usage` (counts only, no
       audio or text), shown on `/api/status`; daily cap `ILMU_DAILY_LIMIT` (default 300), past it
       Tuah uses the offline brain + browser speech. ILMU speak/listen need a family member (and PIN)
