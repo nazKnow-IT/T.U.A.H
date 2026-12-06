@@ -226,6 +226,44 @@ export const TOOLS: Record<string, ToolFn> = {
     return { ok: true, barang: p.name, ada: `${p.qty} ${p.unit}` };
   },
 
+  /**
+   * After a receipt scan, once the family has checked the list: add to pantry quantities (new
+   * items are created) and tick bought items off the shopping list.
+   */
+  async restock(ctx, args) {
+    const pantry = await table<PantryItem>("pantry_items").list({ family_id: ctx.familyId });
+    const shopping = await table<ShoppingItem>("shopping_list").list({ family_id: ctx.familyId, bought: false });
+    const items = (Array.isArray(args.items) ? args.items : []).slice(0, 40) as Args[];
+    const added: string[] = [];
+    for (const it of items) {
+      const add = Math.min(99, Math.max(1, Math.round(Number(it.add) || 1)));
+      const hit = pantry.find((p) => p.id === it.pantry_id)
+        ?? pantry.find((p) => norm(p.name) === norm(str(it.name)));
+      if (hit) {
+        const p = await table<PantryItem>("pantry_items").update(hit.id, { qty: Number(hit.qty) + add });
+        hit.qty = p.qty;
+        added.push(`${p.name} +${add}`);
+      } else {
+        const name = str(it.name).slice(0, 40);
+        if (!name) continue;
+        const p = await table<PantryItem>("pantry_items").insert({
+          family_id: ctx.familyId, name: name.charAt(0).toUpperCase() + name.slice(1), qty: add,
+          unit: "unit", low_at: 1, expires_on: null, location: "almari",
+        });
+        pantry.push(p);
+        added.push(`${p.name} +${add} (baru)`);
+      }
+    }
+    const ids = new Set((Array.isArray(args.bought) ? args.bought : []).map(String));
+    const bought: string[] = [];
+    for (const s of shopping.filter((s) => ids.has(s.id))) {
+      await table<ShoppingItem>("shopping_list").update(s.id, { bought: true });
+      bought.push(s.item);
+    }
+    if (!added.length && !bought.length) return { error: "Tiada barang dipilih." };
+    return { ok: true, stok: added, dibeli: bought };
+  },
+
   async suggest_recipes(ctx, args) {
     const rows = await table<PantryItem>("pantry_items").list({ family_id: ctx.familyId });
     const inStock = rows.filter((p) => p.qty > 0).map((p) => p.name);

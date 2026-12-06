@@ -1,13 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { useFamily } from "@/components/FamilyProvider";
 import { Card, Empty, Pill, Screen, Toast, nameOf, useBoard } from "@/components/ui";
+import { shrink } from "@/lib/client/image";
 import { suggest } from "@/lib/recipes";
 
 const PLACES: Record<string, string> = { peti_sejuk: "Peti sejuk", freezer: "Freezer", almari: "Almari" };
 
 export default function DapurPage() {
-  const { board, error, flash, run } = useBoard();
+  const { board, error, flash, setError, run } = useBoard();
   const [item, setItem] = useState("");
   const [open, setOpen] = useState<string | null>(null);
 
@@ -52,6 +54,15 @@ export default function DapurPage() {
           </button>
         )}
       </Card>
+
+      <ReceiptScan
+        onError={setError}
+        onSave={async (items, bought) => {
+          const r = await run("restock", { items, bought }, (o) =>
+            `Stok dikemas kini: ${(o.stok as string[]).length} barang${(o.dibeli as string[]).length ? `, ${(o.dibeli as string[]).length} keluar dari senarai` : ""}.`);
+          return Boolean(r?.ok);
+        }}
+      />
 
       <Card title="Stok dapur" className="mt-3">
         {!board ? <Empty>Memuat...</Empty> : Object.entries(PLACES).map(([key, label]) => {
@@ -124,5 +135,108 @@ function QtyBtn({ label, onClick, children }: { label: string; onClick: () => vo
       className="grid size-9 place-items-center rounded-full border border-edge text-lg text-tx2 hover:border-gold hover:text-gold">
       {children}
     </button>
+  );
+}
+
+type ScanItem = {
+  line: string; name: string; qty: number;
+  pantry: { id: string; name: string; qty: number; unit: string } | null;
+  shopping: { id: string; item: string } | null;
+};
+
+/**
+ * Receipt scan: photo of a grocery receipt, ILMU Vision reads it, the family ticks what to keep,
+ * then the pantry goes up and bought items leave the shopping list.
+ */
+function ReceiptScan({ onSave, onError }: {
+  onSave: (items: { pantry_id?: string; name: string; add: number }[], bought: string[]) => Promise<boolean>;
+  onError: (msg: string) => void;
+}) {
+  const { speaker, api } = useFamily();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [shop, setShop] = useState("");
+  const [items, setItems] = useState<(ScanItem & { keep: boolean })[] | null>(null);
+
+  async function scan(file: File | undefined) {
+    if (!file || !speaker) return;
+    setBusy(true);
+    onError("");
+    const form = new FormData();
+    form.append("memberId", speaker.id);
+    form.append("photo", await shrink(file, 1600, 0.85), "resit.jpg");
+    const r = await api<{ shop?: string; items?: ScanItem[]; error?: string }>("/api/dapur/receipt", { method: "POST", body: form });
+    setBusy(false);
+    if (fileRef.current) fileRef.current.value = "";
+    if (r.ok && r.data.items) {
+      setShop(r.data.shop ?? "");
+      setItems(r.data.items.map((i) => ({ ...i, keep: true })));
+    } else if (r.status !== 401) onError(r.data.error ?? "Imbasan resit gagal.");
+  }
+
+  async function save() {
+    if (!items) return;
+    const kept = items.filter((i) => i.keep);
+    setBusy(true);
+    const ok = await onSave(
+      kept.map((i) => ({ pantry_id: i.pantry?.id, name: i.name, add: i.qty })),
+      kept.flatMap((i) => (i.shopping ? [i.shopping.id] : [])),
+    );
+    setBusy(false);
+    if (ok) setItems(null);
+  }
+
+  return (
+    <Card
+      title="Imbas resit"
+      className="mt-3"
+      action={!items && (
+        <button onClick={() => fileRef.current?.click()} disabled={busy || !speaker}
+          className="min-h-11 rounded-full bg-gold px-4 text-sm font-bold text-[#1a0a12] disabled:opacity-50">
+          {busy ? "Membaca resit..." : "Imbas resit"}
+        </button>
+      )}
+    >
+      {!items && <p className="text-sm text-tx3">Ambil gambar resit kedai. ILMU baca barang, stok dapur naik, senarai beli-belah dikemas kini.</p>}
+      {items && (
+        <>
+          {shop && <p className="mb-2 text-sm text-tx2">{shop}</p>}
+          <ul className="divide-y divide-edge">
+            {items.map((it, i) => (
+              <li key={i} className="flex items-center gap-3 py-2">
+                <input
+                  id={`rc-${i}`} type="checkbox" checked={it.keep} className="size-5 accent-[var(--gold)]"
+                  onChange={(e) => setItems((xs) => xs && xs.map((x, j) => (j === i ? { ...x, keep: e.target.checked } : x)))}
+                />
+                <label htmlFor={`rc-${i}`} className="min-w-0 flex-1">
+                  <span className="font-semibold">{it.name}</span>
+                  <span className="block truncate text-xs text-tx3">
+                    {it.line}{it.pantry ? "" : " · barang baru"}{it.shopping ? " · dalam senarai beli" : ""}
+                  </span>
+                </label>
+                <span className="flex shrink-0 items-center gap-1 font-mono text-sm text-ok">
+                  +
+                  <input
+                    type="number" min={1} max={99} value={it.qty} aria-label={`Kuantiti ${it.name}`}
+                    onChange={(e) => setItems((xs) => xs && xs.map((x, j) => (j === i ? { ...x, qty: Math.max(1, Math.min(99, Number(e.target.value) || 1)) } : x)))}
+                    className="w-14 rounded-full border border-edge bg-white/5 px-2 py-1 text-center outline-none focus:border-gold"
+                  />
+                  <span className="w-9 truncate text-xs text-tx3">{it.pantry?.unit ?? "unit"}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3 flex gap-2">
+            <button onClick={() => setItems(null)} className="glass min-h-11 flex-1 rounded-full px-4 text-sm font-semibold text-tx2">Batal</button>
+            <button onClick={save} disabled={busy || !items.some((i) => i.keep)}
+              className="min-h-11 flex-1 rounded-full bg-gold px-4 text-sm font-bold text-[#1a0a12] disabled:opacity-50">
+              {busy ? "Menyimpan..." : "Kemas kini stok"}
+            </button>
+          </div>
+        </>
+      )}
+      <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden"
+        onChange={(e) => scan(e.target.files?.[0])} />
+    </Card>
   );
 }

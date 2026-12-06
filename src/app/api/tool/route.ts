@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 /** Buttons on the skill screens run the same tools Tuah uses. Only these may be called directly. */
 const ALLOWED = new Set([
   "add_chore", "complete_chore", "add_to_shopping_list", "mark_bought", "set_pantry_qty",
-  "log_service", "set_reminder", "complete_reminder", "add_event", "set_location",
+  "log_service", "set_reminder", "complete_reminder", "add_event", "set_location", "restock",
 ]);
 
 const Body = z.object({

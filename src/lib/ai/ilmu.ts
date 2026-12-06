@@ -156,6 +156,70 @@ export async function ilmuSpeak(text: string): Promise<ArrayBuffer> {
   return audio;
 }
 
+export type ReceiptLine = { line: string; name: string; qty: number; pantry: string | null; list: string | null };
+
+/**
+ * Grocery receipt → items, with ilmu-vision-v1.3 (built for printed documents). The model also
+ * matches each line to the family's own pantry and shopping list names, so "GULA PASIR 1KG"
+ * becomes "Gula". Matches are checked again on the server; nothing is saved here.
+ */
+export async function ilmuReadReceipt(
+  imageDataUrl: string, pantry: { name: string; unit: string }[], listNames: string[],
+): Promise<{ shop: string; items: ReceiptLine[] }> {
+  const res = await ilmuFetch("/chat/completions", {
+    method: "POST",
+    headers: { ...headers(), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: ILMU.visionModel,
+      temperature: 0,
+      max_tokens: 900,
+      messages: [
+        {
+          role: "system",
+          content: [
+            "Kamu membaca resit kedai runcit Malaysia. Balas JSON sahaja, tiada teks lain:",
+            '{"kedai": "nama kedai atau kosong", "barang": [{"baris": "teks asal pada resit", "nama": "nama ringkas dalam Bahasa Melayu, contoh Gula", "kuantiti": 1, "stok": "nama dari SENARAI STOK atau null", "senarai": "nama dari SENARAI BELI atau null"}]}',
+            "Hanya barang makanan dan barang dapur. Abaikan jumlah, cukai, diskaun, bayaran dan baki.",
+            "Kuantiti biasanya pada baris di bawah nama barang, contoh \"3 x 2.49\" bermaksud 3 unit dibeli. Jika tiada, 1.",
+            "Jika barang padan dengan stok, kira kuantiti dalam unit stok itu: contoh stok Telur unit biji, resit TELUR 10BJ x 1 = 10. Stok Gula unit kg, GULA 1KG x 2 = 2.",
+            "stok dan senarai mesti sama tepat dengan nama dalam senarai yang diberi, atau null.",
+          ].join("\n"),
+        },
+        {
+          role: "user",
+          content: [
+            { type: "text", text: `SENARAI STOK (nama dan unit): ${JSON.stringify(pantry.map((p) => ({ nama: p.name, unit: p.unit })))}\nSENARAI BELI: ${JSON.stringify(listNames)}` },
+            { type: "image_url", image_url: { url: imageDataUrl } },
+          ],
+        },
+      ],
+    }),
+  }, 60_000);
+  const data = await res.json();
+  await recordUsage({
+    kind: "vision", model: ILMU.visionModel, bytes: imageDataUrl.length,
+    prompt_tokens: data.usage?.prompt_tokens ?? 0, completion_tokens: data.usage?.completion_tokens ?? 0,
+  });
+  const raw = String(data.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "");
+  let o: { kedai?: unknown; barang?: unknown } = {};
+  try { o = JSON.parse(raw.match(/\{[\s\S]*\}/)?.[0] ?? "{}"); } catch { /* unreadable */ }
+  const rows = Array.isArray(o.barang) ? (o.barang as Record<string, unknown>[]) : [];
+  const pick = (v: unknown, names: string[]) => {
+    const s = typeof v === "string" ? v.trim().toLowerCase() : "";
+    return names.find((n) => n.toLowerCase() === s) ?? null;
+  };
+  return {
+    shop: String(o.kedai ?? "").slice(0, 60),
+    items: rows.slice(0, 40).map((r) => ({
+      line: String(r.baris ?? r.nama ?? "").slice(0, 80),
+      name: String(r.nama ?? r.baris ?? "").trim().slice(0, 40),
+      qty: Math.min(99, Math.max(1, Math.round(Number(r.kuantiti) || 1))),
+      pantry: pick(r.stok, pantry.map((p) => p.name)),
+      list: pick(r.senarai, listNames),
+    })).filter((r) => r.name),
+  };
+}
+
 /**
  * Photo proof check: does the photo show this chore done? Uses the chat model with an image
  * (ilmu-vision, OpenAI-style image_url content). Returns a short Malay reason for the family to see.

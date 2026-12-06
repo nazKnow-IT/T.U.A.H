@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useFamily } from "@/components/FamilyProvider";
 import { Card, Empty, Pill, Screen, Toast, nameOf, useBoard, type Board } from "@/components/ui";
+import { shrink } from "@/lib/client/image";
 
 type Chore = Board["chores"][number];
 
@@ -150,19 +151,4 @@ function AddChore({ board, onAdd }: { board: Board; onAdd: (args: Record<string,
       </form>
     </Card>
   );
-}
-
-/** Phone photos are big: resize to max 1280px JPEG before upload. */
-async function shrink(file: File): Promise<Blob> {
-  try {
-    const bmp = await createImageBitmap(file);
-    const scale = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bmp.width * scale);
-    canvas.height = Math.round(bmp.height * scale);
-    canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-    return await new Promise((res) => canvas.toBlob((b) => res(b ?? file), "image/jpeg", 0.82));
-  } catch {
-    return file;
-  }
 }
