@@ -20,6 +20,9 @@ const FAMILY_RE = new RegExp([
   "shopping", "pantry", "recipe", "cook", "weather", "prayer", "remind", "points", "today",
 ].join("|"));
 
+/** The question names a day other than today. */
+const DAY_RE = /\b(esok|besok|lusa|tulat|tomorrow|isnin|selasa|rabu|khamis|jumaat|sabtu|ahad|minggu|hari lagi|\d{1,2} (hb|dis|jan))\b/;
+
 /** Replies are spoken aloud: drop think blocks and markdown, keep plain sentences. */
 function plain(text: string) {
   return text
@@ -109,6 +112,8 @@ export async function ilmuBrain(
     for (const c of calls) {
       let args: Record<string, unknown> = {};
       try { args = JSON.parse(c.function.arguments || "{}"); } catch { /* keep empty */ }
+      // "Bila maghrib?" means today, even right after a question about lusa.
+      if (c.function.name === "get_prayer_times" && !DAY_RE.test(text.toLowerCase())) args.days_from_today = 0;
       used.push(c.function.name);
       const out = await runTool(ctx, c.function.name, args);
       messages.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(out) });

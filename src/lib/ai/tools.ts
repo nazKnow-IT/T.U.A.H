@@ -251,15 +251,24 @@ export const TOOLS: Record<string, ToolFn> = {
     }
   },
 
-  async get_prayer_times(ctx) {
+  async get_prayer_times(ctx, args) {
     try {
-      const day = await prayerTimes(ctx.family.prayer_zone);
-      const next = nextPrayer(day);
-      return {
-        zon: ctx.family.prayer_zone, hijri: day.hijri,
-        waktu: day.times.map((t) => `${t.name} ${t.time}`),
-        seterusnya: next ? `${next.name} pukul ${next.time}` : "Isyak sudah masuk. Subuh esok.",
+      const ahead = Math.max(0, Math.min(6, Math.round(Number(args.days_from_today ?? 0) || 0)));
+      const day = await prayerTimes(ctx.family.prayer_zone, ahead);
+      const waktu = day.times.map((t) => `${t.name} ${t.time}`);
+      const hari = ahead === 0 ? "hari ini" : ahead === 1 ? "esok" : ahead === 2 ? "lusa" : `${ahead} hari lagi`;
+      const base = {
+        zon: ctx.family.prayer_zone, hari, tarikh: myLongDate(new Date(`${day.date}T12:00:00+08:00`)),
+        hijri: day.hijri, waktu,
       };
+      if (ahead > 0) return base;
+      const next = nextPrayer(day);
+      let seterusnya = next ? `${next.name} pukul ${next.time}` : "";
+      if (!next) {
+        const esok = await prayerTimes(ctx.family.prayer_zone, 1);
+        seterusnya = `Isyak sudah masuk. Subuh esok pukul ${esok.times.find((t) => t.key === "fajr")?.time}`;
+      }
+      return { ...base, seterusnya };
     } catch (e) {
       console.error("[solat]", e);
       return offline("waktu solat");
@@ -363,5 +372,7 @@ export const TOOL_SPECS = [
   ["set_pantry_qty", "Kemas kini kuantiti barang dapur (atau tambah barang baru).", obj({ item: s("Nama barang"), qty: { type: "number" }, unit: s("Unit, contoh kg, biji, botol") }, ["item", "qty"])],
   ["suggest_recipes", "Cadangan resipi Malaysia berdasarkan barang dapur yang ada.", obj({ query: s("Nama masakan atau bahan, jika ada") })],
   ["get_weather", "Ramalan cuaca MET Malaysia untuk kawasan keluarga dan amaran semasa.", obj({ days: { type: "integer", description: "Bilangan hari, 1 hingga 7" } })],
-  ["get_prayer_times", "Waktu solat hari ini (JAKIM e-Solat) untuk zon keluarga, dan waktu seterusnya.", obj({})],
+  ["get_prayer_times", "Waktu solat (JAKIM e-Solat) untuk zon keluarga. Hari ini secara lalai, dengan waktu seterusnya. Untuk esok guna days_from_today 1, lusa 2.", obj({
+    days_from_today: { type: "integer", description: "0 = hari ini, 1 = esok, 2 = lusa, paling banyak 6" },
+  })],
 ].map(([name, description, parameters]) => ({ type: "function" as const, function: { name, description, parameters } }));

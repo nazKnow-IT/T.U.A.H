@@ -47,16 +47,24 @@ export async function offlineBrain(ctx: ToolContext, raw: string): Promise<Reply
   }
 
   // Prayer times: "pukul berapa maghrib?", "waktu solat hari ini"
-  if (/\b(solat|sembahyang|azan|subuh|zohor|asar|maghrib|isyak|imsak)\b/.test(t)) {
-    const { tool, out } = await call("get_prayer_times");
+  if (/\b(solat|sembahyang|azan|subuh|zohor|asar|maghrib|isyak|imsak|prayers?)\b/.test(t)) {
+    const ahead = /\blusa\b/.test(t) ? 2 : /\b(esok|besok|tomorrow)\b/.test(t) ? 1 : 0;
+    const { tool, out } = await call("get_prayer_times", { days_from_today: ahead });
     const o = out as Row;
     if (o.error) return { reply: String(o.error), tools: [tool] };
     const waktu = o.waktu as string[];
+    const main = list(waktu.filter((w) => !/^(Imsak|Syuruk)/.test(w)));
     const asked = waktu.find((w) => t.includes(w.split(" ")[0].toLowerCase()));
+    if (ahead > 0) {
+      return {
+        reply: asked ? `Waktu ${asked.replace(" ", ` ${o.hari} pukul `)}.` : `Waktu solat ${o.hari}: ${main}.`,
+        tools: [tool],
+      };
+    }
     return {
       reply: asked
         ? `Waktu ${asked.replace(" ", " hari ini pukul ")}. Seterusnya: ${o.seterusnya}.`
-        : `Waktu solat seterusnya: ${o.seterusnya}. Hari ini: ${list(waktu.filter((w) => !/^(Imsak|Syuruk)/.test(w)))}.`,
+        : `Waktu solat seterusnya: ${o.seterusnya}. Hari ini: ${main}.`,
       tools: [tool],
     };
   }

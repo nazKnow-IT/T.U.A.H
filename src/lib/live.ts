@@ -103,19 +103,35 @@ const PRAYERS: [string, string][] = [
 
 type RawPrayer = Record<string, string>;
 
-export function prayerTimes(zone: string): Promise<PrayerDay> {
-  const today = myDate();
-  return cached(`solat:${zone}:${today}`, 6 * 60 * 60_000, async () => {
-    const url = `https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&period=today&zone=${encodeURIComponent(zone)}`;
+const MS_MONTHS = ["jan", "feb", "mac", "apr", "mei", "jun", "jul", "ogo", "sep", "okt", "nov", "dis"];
+
+/** e-Solat dates look like "07-Dis-2026" (Malay month). Returns "2026-12-07". */
+function isoFromSolat(d: string) {
+  const [day, mon, year] = String(d).split("-");
+  const m = MS_MONTHS.indexOf(String(mon).slice(0, 3).toLowerCase()) + 1;
+  return m ? `${year}-${String(m).padStart(2, "0")}-${day.padStart(2, "0")}` : "";
+}
+
+/** e-Solat rows for a period ("week" = today + 6 days, "month" = this month), keyed by date. */
+function solatRows(zone: string, period: "week" | "month"): Promise<Record<string, RawPrayer>> {
+  return cached(`solat:${zone}:${period}:${myDate()}`, 6 * 60 * 60_000, async () => {
+    const url = `https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&period=${period}&zone=${encodeURIComponent(zone)}`;
     const data = (await getJson(url)) as { status: string; prayerTime?: RawPrayer[] };
-    const row = data.prayerTime?.[0];
-    if (!row) throw new Error(`e-Solat: ${data.status}`);
-    return {
-      date: today,
-      hijri: row.hijri,
-      times: PRAYERS.map(([key, name]) => ({ key, name, time: String(row[key] ?? "").slice(0, 5) })),
-    };
+    if (!data.prayerTime?.length) throw new Error(`e-Solat: ${data.status}`);
+    return Object.fromEntries(data.prayerTime.map((r) => [isoFromSolat(r.date), r]));
   });
+}
+
+/** Prayer times for today, or a day ahead (1 = esok, 2 = lusa, up to 6). */
+export async function prayerTimes(zone: string, daysAhead = 0): Promise<PrayerDay> {
+  const date = myDate(Math.max(0, Math.min(6, Math.round(daysAhead))));
+  const row = (await solatRows(zone, "week"))[date] ?? (await solatRows(zone, "month"))[date];
+  if (!row) throw new Error(`e-Solat: no times for ${date}`);
+  return {
+    date,
+    hijri: row.hijri,
+    times: PRAYERS.map(([key, name]) => ({ key, name, time: String(row[key] ?? "").slice(0, 5) })),
+  };
 }
 
 /** Next prayer from now (Malaysia time), skipping Imsak and Syuruk. */
