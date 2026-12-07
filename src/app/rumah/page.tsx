@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useFamily } from "@/components/FamilyProvider";
+import { UsageProof } from "@/components/UsageProof";
 import { Card, Empty, Pill, Screen, Toast, fmtDate, inDays, nameOf, useBoard, useLive } from "@/components/ui";
 
 export default function RumahPage() {
@@ -47,6 +48,8 @@ export default function RumahPage() {
         <Stat href="/dapur" n={low.length} label="barang dapur" tone={low.length ? "warn" : undefined} />
         <Stat href="/alat" n={due.length} label="alat perlu perhatian" tone={due.length ? "warn" : undefined} />
       </div>
+
+      <UsageProof />
 
       <Card title="Acara akan datang" className="mt-3">
         {!board ? <Empty>Memuat...</Empty> : board.events.length === 0 ? <Empty>Tiada acara.</Empty> : (

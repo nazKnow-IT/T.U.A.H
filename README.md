@@ -49,6 +49,9 @@ Built for **ILMUcode: Jom Bina** (1–7 Dec 2026).
   the Tuah screen, hears Tuah read it, and taps *Baik, faham*. A personal message is shown
   only to the receiver and the sender, and the sender sees who has read it and who is still
   waiting. The morning briefing mentions unread messages first.
+- **Penggunaan keluarga:** the Rumah screen shows how the family used Tuah in the last 7 days,
+  counted from the saved records: commands per person and per day, chores done and points,
+  announcements and how often they were read, receipts scanned, and calls to each ILMU model.
 - **Chat history:** each person's conversation with Tuah is kept and shown again next time,
   under *Hari ini* / *Semalam* headings. Only that person sees it, and they can clear it.
 - **Send Tuah a photo:** tap the camera in the ask box (*"Apa ni? Boleh masak apa?"*). ILMU
