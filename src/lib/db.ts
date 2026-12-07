@@ -38,6 +38,8 @@ export interface Table<T extends Row> {
   insert(row: Partial<T>): Promise<T>;
   update(id: string, patch: Partial<T>): Promise<T>;
   remove(id: string): Promise<void>;
+  /** Delete every row matching the filter. An empty filter is refused. */
+  removeWhere(filter: Filter): Promise<void>;
 }
 
 // ---------- Supabase backend ----------
@@ -82,6 +84,11 @@ function supabaseTable<T extends Row>(name: TableName): Table<T> {
     },
     async remove(id) {
       const { error } = await sb().from(name).delete().eq("id", id);
+      if (error) throw error;
+    },
+    async removeWhere(filter) {
+      if (!Object.keys(filter).length) throw new Error("removeWhere needs a filter");
+      const { error } = await sb().from(name).delete().match(filter);
       if (error) throw error;
     },
   };
@@ -154,6 +161,12 @@ function fileTable<T extends Row>(name: TableName): Table<T> {
     async remove(id) {
       await mutate((db) => {
         db[name] = db[name].filter((r) => r.id !== id);
+      });
+    },
+    async removeWhere(filter) {
+      if (!Object.keys(filter).length) throw new Error("removeWhere needs a filter");
+      await mutate((db) => {
+        db[name] = db[name].filter((r) => !matches(r, filter));
       });
     },
   };

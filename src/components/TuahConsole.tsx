@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useFamily } from "./FamilyProvider";
 import { Orb, type OrbState } from "./Orb";
 import { SpeakerPicker } from "./ui";
 import { shrink } from "@/lib/client/image";
+import { daysUntil, myDate } from "@/lib/time";
 import {
   browserListen, canBrowserListen, canRecord, recordAudio, speak, stopSpeaking,
 } from "@/lib/client/speech";
@@ -13,7 +14,10 @@ type Status = { brain: "ilmu" | "offline"; speech: "ilmu" | "browser"; store: st
 type Turn = {
   id: number; who: "user" | "tuah"; text: string; name: string; color: string; tools?: string[]; note?: string; detail?: boolean;
   image?: string;
+  /** ISO time, used for the day headings in the saved conversation. */
+  at?: string;
 };
+type SavedMessage = { id: string; role: "user" | "assistant"; text: string; tools: string[]; at: string };
 
 /** Where a detailed answer's facts came from, shown under it like a HUD readout. */
 const SOURCES: Record<string, string> = {
@@ -46,6 +50,15 @@ function partOfDay() {
   return h < 12 ? "pagi" : h < 19 ? "petang" : "malam";
 }
 
+/** "Hari ini", "Semalam" or a short date, by Malaysia time. */
+function dayLabel(iso: string) {
+  const day = myDate(0, new Date(iso));
+  const ago = -daysUntil(day);
+  if (ago <= 0) return "Hari ini";
+  if (ago === 1) return "Semalam";
+  return new Intl.DateTimeFormat("ms-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "long" }).format(new Date(iso));
+}
+
 const STATE_LABEL: Record<OrbState, string> = {
   idle: "Sedia", listen: "Mendengar", think: "Berfikir", speak: "Bercakap",
 };
@@ -55,6 +68,9 @@ export function TuahConsole() {
   const [status, setStatus] = useState<Status | null>(null);
   const [orb, setOrb] = useState<OrbState>("idle");
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [loadedFor, setLoadedFor] = useState<string | null>(null); // whose saved conversation is on screen
+  const [confirmClear, setConfirmClear] = useState(false);
+  const skipScroll = useRef(false);
   const [input, setInput] = useState("");
   const [photo, setPhoto] = useState<string | null>(null); // data URL waiting to be sent
   const photoRef = useRef<HTMLInputElement>(null);
@@ -64,6 +80,9 @@ export function TuahConsole() {
   const idRef = useRef(0);
   const endRef = useRef<HTMLDivElement>(null);
 
+  const speakerId = speaker?.id;
+  const loadingHistory = Boolean(speakerId) && loadedFor !== speakerId;
+  const shown = loadedFor === speakerId ? turns : [];
   const color = speaker?.avatar_color ?? "#E9B949";
   const ilmu = status?.brain === "ilmu";
 
@@ -74,7 +93,25 @@ export function TuahConsole() {
     return () => stopSpeaking();
   }, []);
 
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [turns]);
+  // Bring back this person's saved conversation when the screen opens or the speaker changes.
+  useEffect(() => {
+    if (!speakerId) return;
+    let cancelled = false;
+    api<{ messages?: SavedMessage[] }>(`/api/tuah/history?memberId=${encodeURIComponent(speakerId)}`, { cache: "no-store" })
+      .then(({ ok, data }) => {
+        if (cancelled) return;
+        skipScroll.current = true; // opening the screen should not jump down past the orb
+        setTurns(ok && data.messages ? data.messages.map((m) => fromSaved(m, ++idRef.current)) : []);
+      })
+      .catch(() => { if (!cancelled) setTurns([]); })
+      .finally(() => { if (!cancelled) { setLoadedFor(speakerId); setConfirmClear(false); } });
+    return () => { cancelled = true; };
+  }, [speakerId, api]);
+
+  useEffect(() => {
+    if (skipScroll.current) { skipScroll.current = false; return; }
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [turns]);
 
   function toggleVoice() {
     const next = !voiceOn;
@@ -92,7 +129,7 @@ export function TuahConsole() {
     setInput("");
     setPhoto(null);
     stopSpeaking();
-    setTurns((t) => [...t, { id: ++idRef.current, who: "user", text: q, name: speaker.name, color, image: img ?? undefined }]);
+    setTurns((t) => [...t, { id: ++idRef.current, who: "user", text: q, name: speaker.name, color, image: img ?? undefined, at: new Date().toISOString() }]);
     setOrb("think");
     try {
       const { ok, data } = await api<{ reply: string; tools: string[]; fellBack?: boolean; detail?: boolean; error?: string }>("/api/tuah", {
@@ -101,7 +138,7 @@ export function TuahConsole() {
       });
       if (!ok) throw new Error(data.error || "Ralat");
       setTurns((t) => [...t, {
-        id: ++idRef.current, who: "tuah", text: data.reply, name: "Tuah", color, tools: data.tools, detail: data.detail,
+        id: ++idRef.current, who: "tuah", text: data.reply, name: "Tuah", color, tools: data.tools, detail: data.detail, at: new Date().toISOString(),
         note: data.fellBack ? "ILMU tidak dapat dihubungi, guna otak luar talian" : undefined,
       }]);
       if (data.tools?.length) reloadMembers();
@@ -114,6 +151,13 @@ export function TuahConsole() {
     } finally {
       setOrb("idle");
     }
+  }
+
+  async function clearHistory() {
+    if (!speaker) return;
+    setConfirmClear(false);
+    const { ok, data } = await api<{ error?: string }>(`/api/tuah/history?memberId=${encodeURIComponent(speaker.id)}`, { method: "DELETE" });
+    if (ok) { skipScroll.current = true; setTurns([]); } else setError(data.error || "Tak dapat padam sejarah.");
   }
 
   async function talk() {
@@ -161,7 +205,7 @@ export function TuahConsole() {
   }
 
   const listening = orb === "listen";
-  const busy = orb === "think";
+  const busy = orb === "think" || loadingHistory;
 
   return (
     <main className="songket mx-auto flex min-h-screen max-w-3xl flex-col px-4 pb-24 pt-4 sm:px-6">
@@ -227,7 +271,22 @@ export function TuahConsole() {
       </div>
 
       <section aria-label="Perbualan" className="mt-4 flex flex-1 flex-col gap-3">
-        {turns.length === 0 && (
+        {shown.length > 0 && (
+          <div className="flex items-center justify-end gap-2 text-xs text-tx3">
+            {confirmClear ? (
+              <>
+                <span>Padam semua perbualan anda dengan Tuah?</span>
+                <button onClick={clearHistory} className="min-h-11 rounded-full px-3 font-semibold text-bad">Padam</button>
+                <button onClick={() => setConfirmClear(false)} className="min-h-11 rounded-full px-3 font-semibold text-tx2">Batal</button>
+              </>
+            ) : (
+              <button onClick={() => setConfirmClear(true)} className="min-h-11 rounded-full px-3 font-semibold hover:text-tx2">
+                Padam sejarah
+              </button>
+            )}
+          </div>
+        )}
+        {shown.length === 0 && !loadingHistory && (
           <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0">
             {SUGGESTIONS.map((s) => (
               <button
@@ -241,14 +300,19 @@ export function TuahConsole() {
             ))}
           </div>
         )}
-        {turns.map((t) => t.detail ? <DetailCard key={t.id} turn={t} /> : (
-          <div key={t.id} className={`rise flex ${t.who === "user" ? "justify-end" : "justify-start"}`}>
+        {shown.map((t, i) => (
+          <Fragment key={t.id}>
+            {t.at && (i === 0 || !shown[i - 1].at || dayLabel(shown[i - 1].at!) !== dayLabel(t.at)) && (
+              <p className="my-1 text-center font-mono text-[10px] uppercase tracking-[0.25em] text-tx3">{dayLabel(t.at)}</p>
+            )}
+            {t.detail ? <DetailCard turn={t} /> : (
+          <div className={`rise flex ${t.who === "user" ? "justify-end" : "justify-start"}`}>
             <div
               className={`max-w-[85%] rounded-2xl px-4 py-3 ${t.who === "user" ? "bg-white/8" : "glass"}`}
-              style={t.who === "user" ? { borderLeft: `3px solid ${t.color}` } : undefined}
+              style={t.who === "user" ? { borderLeft: `3px solid ${t.color || color}` } : undefined}
             >
-              <p className="mb-0.5 text-xs font-semibold" style={{ color: t.who === "user" ? t.color : "var(--holo)" }}>
-                {t.name}
+              <p className="mb-0.5 text-xs font-semibold" style={{ color: t.who === "user" ? t.color || color : "var(--holo)" }}>
+                {t.name || speaker?.name}
               </p>
               {t.image && (
                 // eslint-disable-next-line @next/next/no-img-element -- a local data URL, never stored
@@ -258,6 +322,8 @@ export function TuahConsole() {
               {t.note && <p className="mt-1 text-xs text-warn">{t.note}</p>}
             </div>
           </div>
+            )}
+          </Fragment>
         ))}
         <div ref={endRef} />
       </section>
@@ -342,6 +408,15 @@ function DetailCard({ turn }: { turn: Turn }) {
       </div>
     </div>
   );
+}
+
+/** A saved message as a turn. Photos are never stored, so a photo question shows only its text. */
+function fromSaved(m: SavedMessage, id: number): Turn {
+  const mine = m.role === "user";
+  return {
+    id, who: mine ? "user" : "tuah", name: mine ? "" : "Tuah", color: "", tools: m.tools, at: m.at,
+    text: m.text.startsWith("[gambar] ") ? `Gambar: ${m.text.slice(9)}` : m.text,
+  };
 }
 
 function toDataUrl(blob: Blob): Promise<string> {
