@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono, Sora } from "next/font/google";
 import { FamilyProvider } from "@/components/FamilyProvider";
+import { SPLASH_SEEN_SCRIPT, Splash } from "@/components/Splash";
 import { AppNav } from "@/components/ui";
 import "./globals.css";
 
@@ -22,11 +23,15 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ms" className={`${sora.variable} ${inter.variable} ${jet.variable} h-full antialiased`}>
+    <html lang="ms" className={`${sora.variable} ${inter.variable} ${jet.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: SPLASH_SEEN_SCRIPT }} />
+      </head>
       <body className="min-h-full">
         <FamilyProvider>
           {children}
           <AppNav />
+          <Splash />
         </FamilyProvider>
       </body>
     </html>

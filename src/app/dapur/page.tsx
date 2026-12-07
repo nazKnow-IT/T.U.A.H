@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { useFamily } from "@/components/FamilyProvider";
 import { Card, Empty, Pill, Screen, Toast, nameOf, useBoard } from "@/components/ui";
 import { shrink } from "@/lib/client/image";
-import { suggest } from "@/lib/recipes";
+import { suggest, videoUrl } from "@/lib/recipes";
 
 const PLACES: Record<string, string> = { peti_sejuk: "Peti sejuk", freezer: "Freezer", almari: "Almari" };
 
@@ -12,10 +12,11 @@ export default function DapurPage() {
   const { board, error, flash, setError, run } = useBoard();
   const [item, setItem] = useState("");
   const [open, setOpen] = useState<string | null>(null);
+  const [allRecipes, setAllRecipes] = useState(false);
 
   const recipes = useMemo(
-    () => suggest((board?.pantry ?? []).filter((p) => p.qty > 0).map((p) => p.name)).slice(0, 4),
-    [board?.pantry],
+    () => suggest((board?.pantry ?? []).filter((p) => p.qty > 0).map((p) => p.name)).slice(0, allRecipes ? undefined : 4),
+    [board?.pantry, allRecipes],
   );
   const low = board?.pantry.filter((p) => p.qty <= p.low_at || (p.expires_in !== null && p.expires_in <= 2)) ?? [];
   const toBuy = low.filter((p) => !board?.shopping.some((s) => s.item.toLowerCase() === p.name.toLowerCase()));
@@ -118,11 +119,18 @@ export default function DapurPage() {
                     </p>
                   )}
                   <ol className="list-decimal pl-5 text-tx2">{r.steps.map((s) => <li key={s}>{s}</li>)}</ol>
+                  <a href={videoUrl(r.name)} target="_blank" rel="noopener noreferrer"
+                    className="mt-2 inline-block min-h-11 py-3 font-semibold text-holo">Tonton cara masak ↗</a>
                 </div>
               )}
             </li>
           ))}
         </ul>
+        {board && (
+          <button onClick={() => setAllRecipes(!allRecipes)} className="mt-2 min-h-11 text-sm font-semibold text-gold">
+            {allRecipes ? "Tunjuk 4 sahaja" : "Lihat semua resipi"}
+          </button>
+        )}
       </Card>
       <Toast flash={flash} error={error} />
     </Screen>
