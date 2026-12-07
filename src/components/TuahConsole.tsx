@@ -25,7 +25,7 @@ const SOURCES: Record<string, string> = {
   get_pantry: "Stok dapur", get_shopping_list: "Senarai beli-belah", suggest_recipes: "Resipi",
   list_chores: "Tugasan", get_leaderboard: "Mata keluarga", list_events: "Kalendar", get_low_stock: "Stok dapur",
   list_appliances: "Peralatan", get_due_items: "Peralatan", list_reminders: "Peringatan", get_location: "Lokasi keluarga",
-  get_time: "Jam", see_image: "ILMU Vision",
+  get_time: "Jam", see_image: "ILMU Vision", get_news: "Akhbar Malaysia (Google News)", get_spending: "Resit dapur",
 };
 const sourcesOf = (tools: string[] = []) =>
   tools.length ? [...new Set(tools.map((t) => SOURCES[t] ?? "Data keluarga"))] : ["Pengetahuan ILMU"];
@@ -39,6 +39,7 @@ const SUGGESTIONS = [
   "Tambah gula dan tepung dalam senarai",
   "Cuaca esok macam mana?",
   "Bila waktu maghrib?",
+  "Apa berita utama hari ini?",
   "Nak masak apa malam ni?",
   "Ada alat perlu servis?",
   "Siapa paling banyak mata?",

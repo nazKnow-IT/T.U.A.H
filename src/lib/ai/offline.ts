@@ -37,6 +37,19 @@ export async function offlineBrain(ctx: ToolContext, raw: string): Promise<Reply
     return { reply: "Ini kecemasan. Hubungi 999 sekarang, dan beritahu orang dewasa berdekatan.", tools: [] };
   }
 
+  // News: "apa berita utama hari ini?"
+  if (/\b(berita|news|tajuk utama|isu semasa|headlines?)\b/.test(t)) {
+    const { tool, out } = await call("get_news", { count: 3 });
+    const o = out as { berita?: { tajuk: string; sumber: string }[]; error?: string };
+    if (!o.berita?.length) return { reply: o.error ?? "Tak dapat dapatkan berita sekarang.", tools: [tool] };
+    const [top, ...rest] = o.berita;
+    return {
+      reply: `Berita utama: ${top.tajuk}${top.sumber ? ` (${top.sumber})` : ""}.` +
+        (rest.length ? ` Juga: ${list(rest.map((b) => b.tajuk))}.` : ""),
+      tools: [tool],
+    };
+  }
+
   // Location: "kami tinggal di Ipoh", "tukar lokasi ke Johor Bahru", "lokasi kita kat mana?"
   if (/\b(tinggal|duduk|pindah|lokasi|kawasan rumah|moved?|live|living|location)\b/.test(t)) {
     const place = findPlace(text);
@@ -240,7 +253,7 @@ export async function offlineBrain(ctx: ToolContext, raw: string): Promise<Reply
   }
 
   // Today summary
-  if (/\b(hari ini|harini|ringkasan|apa cerita|apa berita|briefing|taklimat|selamat pagi)\b/.test(t)) {
+  if (/\b(hari ini|harini|ringkasan|apa cerita|briefing|taklimat|selamat pagi)\b/.test(t)) {
     const { tool, out } = await call("get_today_summary");
     const o = out as {
       tugasan: unknown[]; acara: { tajuk: string }[]; stok_rendah: unknown[]; alat: unknown[];

@@ -25,6 +25,9 @@ Built for **ILMUcode: Jom Bina** (1–7 Dec 2026).
 - **Tuah (voice):** one orb for the whole family, in the signed-in person's colour. Talk or
   type, in Malay or English. Questions get a fuller, JARVIS-style answer (main answer, the
   details, a next step) shown as a readout card with the data sources; commands stay short.
+- **Berita hari ini:** *"Apa berita utama hari ini?"*: Tuah reads today's top Malaysian
+  headlines (Google News Malaysia in Malay, Berita Harian as backup) and names the main story
+  and its paper. The morning briefing ends with the top headline.
 - **Chat history:** each person's conversation with Tuah is kept and shown again next time,
   under *Hari ini* / *Semalam* headings. Only that person sees it, and they can clear it.
 - **Send Tuah a photo:** tap the camera in the ask box (*"Apa ni? Boleh masak apa?"*). ILMU

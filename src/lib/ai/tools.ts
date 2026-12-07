@@ -1,6 +1,6 @@
 import "server-only";
 import { table } from "../db";
-import { forecast, nextPrayer, prayerTimes, warnings } from "../live";
+import { forecast, headlines, nextPrayer, prayerTimes, warnings } from "../live";
 import { findPlace } from "../places";
 import { suggest } from "../recipes";
 import { daysUntil, myDate, myIso, myLongDate, myTime, addMonths } from "../time";
@@ -87,14 +87,15 @@ export const TOOLS: Record<string, ToolFn> = {
   },
 
   async get_today_summary(ctx) {
-    const [chores, events, pantry, appliances, reminders, weather, prayer] = await Promise.all([
+    const [chores, events, pantry, appliances, reminders, weather, prayer, news] = await Promise.all([
       TOOLS.list_chores(ctx, {}), TOOLS.list_events(ctx, { days: 1 }),
       TOOLS.get_low_stock(ctx, {}), TOOLS.get_due_items(ctx, {}), TOOLS.list_reminders(ctx, {}),
       TOOLS.get_weather(ctx, { days: 1 }), TOOLS.get_prayer_times(ctx, {}),
+      headlines().then((h) => h[0]?.title ?? null).catch(() => null),
     ]);
     return {
       tarikh: myLongDate(), masa: myTime(), tugasan: chores, acara: events, stok_rendah: pantry,
-      alat: appliances, peringatan: reminders, cuaca: weather, solat: prayer,
+      alat: appliances, peringatan: reminders, cuaca: weather, solat: prayer, berita_utama: news,
     };
   },
 
@@ -337,6 +338,20 @@ export const TOOLS: Record<string, ToolFn> = {
     };
   },
 
+  async get_news(_ctx, args) {
+    try {
+      const n = Math.min(Math.max(Number(args.count ?? 6) || 6, 3), 10);
+      const list = await headlines();
+      return {
+        nota: "Tajuk berita terkini Malaysia. Berita pertama ialah berita utama. Jangan reka butiran yang tiada dalam tajuk.",
+        berita: list.slice(0, n).map((h) => ({ tajuk: h.title, sumber: h.source })),
+      };
+    } catch (e) {
+      console.error("[news tool]", e);
+      return offline("berita");
+    }
+  },
+
   async get_weather(ctx, args) {
     try {
       const [days, warn] = await Promise.all([forecast(ctx.family.district), warnings(ctx.family.state).catch(() => [])]);
@@ -481,6 +496,7 @@ export const TOOL_SPECS = [
   ["set_pantry_qty", "Kemas kini kuantiti barang dapur (atau tambah barang baru).", obj({ item: s("Nama barang"), qty: { type: "number" }, unit: s("Unit, contoh kg, biji, botol") }, ["item", "qty"])],
   ["suggest_recipes", "Cadangan resipi Malaysia berdasarkan barang dapur yang ada.", obj({ query: s("Nama masakan atau bahan, jika ada") })],
   ["get_spending", "Perbelanjaan dapur dari resit yang diimbas: jumlah bulan ini, ikut kedai, berbanding bulan lepas.", obj({ months_back: { type: "integer", description: "0 = bulan ini, 1 = bulan lepas" } })],
+  ["get_news", "Berita utama Malaysia hari ini (tajuk terkini dari akhbar Malaysia). Guna bila ditanya berita, isu semasa atau apa yang berlaku di Malaysia.", obj({ count: { type: "integer", description: "Bilangan tajuk, 3 hingga 10, lalai 6" } })],
   ["get_weather", "Ramalan cuaca MET Malaysia untuk kawasan keluarga dan amaran semasa.", obj({ days: { type: "integer", description: "Bilangan hari, 1 hingga 7" } })],
   ["get_prayer_times", "Waktu solat (JAKIM e-Solat) untuk zon keluarga. Hari ini secara lalai, dengan waktu seterusnya. Untuk esok guna days_from_today 1, lusa 2.", obj({
     days_from_today: { type: "integer", description: "0 = hari ini, 1 = esok, 2 = lusa, paling banyak 6" },

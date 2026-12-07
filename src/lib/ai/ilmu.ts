@@ -19,8 +19,11 @@ const FAMILY_RE = new RegExp([
   "kalendar", "markah", "mata", "hari ini", "harini", "apa cerita", "siap", "selesai", "tambah",
   "shopping", "pantry", "recipe", "cook", "weather", "prayer", "remind", "points", "today",
   "lokasi", "tinggal", "pindah", "location", "moved", "live in", "belanja", "perbelanjaan", "spend",
-  "taklimat", "briefing", "selamat pagi",
+  "taklimat", "briefing", "selamat pagi", "berita", "news", "isu semasa",
 ].join("|"));
+
+/** News questions: the headlines are fetched first so the answer is never made up. */
+const NEWS_RE = /\b(berita|news|tajuk utama|isu semasa|headlines?)\b/;
 
 /** The question names a day other than today. */
 const DAY_RE = /\b(esok|besok|lusa|tulat|tomorrow|isnin|selasa|rabu|khamis|jumaat|sabtu|ahad|minggu|hari lagi|\d{1,2} (hb|dis|jan))\b/;
@@ -90,6 +93,17 @@ export async function ilmuBrain(
     messages[messages.length - 1] = {
       role: "user",
       content: `${text}\n\n(Sistem: data keluarga hari ini dari get_today_summary. Guna data ini sahaja, jangan reka:)\n${JSON.stringify(summary)}`,
+    };
+  }
+  if (NEWS_RE.test(text.toLowerCase()) && !used.length) {
+    const news = await runTool(ctx, "get_news", { count: 3 });
+    used.push("get_news");
+    messages[messages.length - 1] = {
+      role: "user",
+      content: `${text}
+
+(Sistem: tajuk berita terkini dari get_news. Berita pertama ialah berita utama. Guna tajuk ini sahaja, jangan reka butiran yang tiada. Jawab dalam bahasa yang sama dengan soalan di atas:)
+${JSON.stringify(news)}`,
     };
   }
   let nudged = false;

@@ -140,3 +140,52 @@ export function nextPrayer(day: PrayerDay, now = new Date()) {
   const real = day.times.filter((p) => !["imsak", "syuruk"].includes(p.key));
   return real.find((p) => p.time > hhmm) ?? null;
 }
+
+// ---------- News ----------
+export type Headline = { title: string; source: string; at: string };
+
+const NEWS_FEEDS = [
+  // Google News Malaysia in Malay: the top stories, ranked, from many papers.
+  { url: "https://news.google.com/rss?hl=ms&gl=MY&ceid=MY:ms", source: "" },
+  // Fallback: Berita Harian, latest first.
+  { url: "https://www.bharian.com.my/feed", source: "Berita Harian" },
+];
+
+const decode = (s: string) =>
+  s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+    .replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+
+function parseFeed(xml: string, fallbackSource: string): Headline[] {
+  const items = xml.match(/<item>[\s\S]*?<\/item>/g) ?? [];
+  return items.map((it) => {
+    const tag = (name: string) => decode(it.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`))?.[1] ?? "");
+    let title = tag("title");
+    let source = tag("source") || fallbackSource;
+    // Google News titles end in " - Paper name".
+    const dash = title.lastIndexOf(" - ");
+    if (!fallbackSource && dash > 0) { source ||= title.slice(dash + 3); title = title.slice(0, dash); }
+    return { title, source, at: tag("pubDate") };
+  }).filter((h) => h.title);
+}
+
+/** Today's top Malaysian headlines in Malay, cached 30 minutes. */
+export function headlines(): Promise<Headline[]> {
+  return cached("news", 30 * 60_000, async () => {
+    for (const feed of NEWS_FEEDS) {
+      try {
+        const res = await fetch(feed.url, {
+          signal: AbortSignal.timeout(10_000),
+          headers: { Accept: "application/rss+xml, application/xml", "User-Agent": "Mozilla/5.0 (TUAH family assistant)" },
+        });
+        if (!res.ok) throw new Error(`${new URL(feed.url).host} ${res.status}`);
+        const list = parseFeed(await res.text(), feed.source);
+        if (list.length) return list.slice(0, 10);
+      } catch (e) {
+        console.error("[news]", e);
+      }
+    }
+    throw new Error("no news feed reachable");
+  });
+}
