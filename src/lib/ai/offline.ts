@@ -1,6 +1,6 @@
 import "server-only";
 import { findPlace } from "../places";
-import { runTool, type ToolContext } from "./tools";
+import { findMember, runTool, type ToolContext } from "./tools";
 
 /**
  * Offline brain: understands common Malay commands with simple rules and calls the same tools
@@ -37,13 +37,26 @@ export async function offlineBrain(ctx: ToolContext, raw: string): Promise<Reply
     return { reply: "Ini kecemasan. Hubungi 999 sekarang, dan beritahu orang dewasa berdekatan.", tools: [] };
   }
 
-  // Announcements: "umumkan kepada semua: kemas bilik sebelum maghrib", "ada pengumuman?"
-  const notice = text.match(/^(?:tuah[, ]+)?(?:tolong\s+)?(?:umumkan|buat pengumuman|beritahu semua(?: orang)?|pesan kepada semua)\s*(?:(?:kepada|pada|kat) (?:semua|semua orang|keluarga)\s*)?[:,-]?\s*(?:(?:supaya|untuk|yang|bahawa)\s+)?(.+)$/i);
-  if (notice?.[1]) {
-    const { tool, out } = await call("send_announcement", { text: cap(notice[1].replace(/[.!]+$/, "")) });
-    const o = out as { ok?: boolean; pengumuman?: string; kepada?: string[]; error?: string };
-    if (!o.ok) return { reply: o.error ?? "Tak dapat hantar pengumuman.", tools: [tool], final: true };
-    return { reply: `Baik ${name}, pengumuman dihantar kepada ${list(o.kepada ?? [])}: "${o.pengumuman}". Mereka akan nampak dan dengar bila buka Tuah.`, tools: [tool], final: true };
+  // Announcements, by anyone: "umumkan kepada semua: kemas bilik", "beritahu Adik supaya basuh baju",
+  // "pesan kat Kakak angkat kain".
+  const notice = text.match(/^(?:tuah[, ]+)?(?:tolong\s+)?(umumkan|buat pengumuman|beritahu|bagitahu|bagitau|pesan|suruh)[\s:]+(?:(?:kepada|pada|kat|dekat)\s+)?(\S+?)(?:\s+orang)?\s*[:,-]?\s+(?:(?:supaya|untuk|yang|bahawa|agar)\s+)?(.+)$/i);
+  if (notice) {
+    const [, verb, who, rest] = notice;
+    const all = /^(semua|keluarga|everyone|all)$/i.test(who);
+    const member = all || /^(saya|aku|sy|me)$/i.test(who) ? null : findMember(ctx, who);
+    const announce = /^(umumkan|buat pengumuman)$/i.test(verb);
+    if (all || member || announce) {
+      const body = (all || member ? rest : `${who} ${rest}`).replace(/[.!]+$/, "");
+      const { tool, out } = await call("send_announcement", { text: cap(body), to: member?.name ?? "" });
+      const o = out as { ok?: boolean; pengumuman?: string; kepada?: string[]; peribadi?: boolean; error?: string };
+      if (!o.ok) return { reply: o.error ?? "Tak dapat hantar pesanan.", tools: [tool], final: true };
+      return {
+        reply: o.peribadi
+          ? `Baik ${name}, pesanan untuk ${o.kepada?.[0]} dihantar: "${o.pengumuman}". Dia akan nampak dan dengar bila buka Tuah.`
+          : `Baik ${name}, pengumuman dihantar kepada ${list(o.kepada ?? [])}: "${o.pengumuman}". Mereka akan nampak dan dengar bila buka Tuah.`,
+        tools: [tool], final: true,
+      };
+    }
   }
   if (/\b(pengumuman|announcement)\b/.test(t)) {
     const { tool, out } = await call("get_announcements");

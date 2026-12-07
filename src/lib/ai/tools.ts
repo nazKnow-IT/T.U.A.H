@@ -55,6 +55,10 @@ function serviceDue(a: Appliance): string | null {
   return addMonths(a.last_service ?? a.bought_on ?? myDate(), a.service_every_months);
 }
 
+/** Whether a member should see an announcement: everyone's, ones sent to them, ones they sent. */
+export const forMe = (a: Announcement, memberId: string) =>
+  !a.to_member || a.to_member === memberId || a.from_member === memberId;
+
 /** Announcements from the last 7 days, newest first. */
 export async function recentAnnouncements(familyId: string): Promise<Announcement[]> {
   const since = Date.now() - 7 * 86_400_000;
@@ -111,25 +115,29 @@ export const TOOLS: Record<string, ToolFn> = {
   },
 
   async send_announcement(ctx, args) {
-    if (ctx.speaker.role !== "admin") return { error: "Hanya Mak atau Ayah boleh buat pengumuman." };
     const text = str(args.text).slice(0, 280);
     if (!text) return { error: "Apa yang hendak diumumkan?" };
+    const toName = str(args.to);
+    const everyone = !toName || /^(semua|semua orang|keluarga|all|everyone)$/i.test(toName);
+    const to = everyone ? null : findMember(ctx, toName);
+    if (!everyone && !to) return { error: `Tak jumpa ahli keluarga bernama ${toName}.` };
+    if (to?.id === ctx.speaker.id) return { error: "Itu untuk diri sendiri. Guna peringatan." };
     const a = await table<Announcement>("announcements").insert({
-      family_id: ctx.familyId, from_member: ctx.speaker.id, text, read_by: [ctx.speaker.id],
+      family_id: ctx.familyId, from_member: ctx.speaker.id, to_member: to?.id ?? null, text, read_by: [ctx.speaker.id],
     });
-    const others = ctx.members.filter((m) => m.id !== ctx.speaker.id).map((m) => m.name);
-    return { ok: true, pengumuman: a.text, kepada: others };
+    const kepada = to ? [to.name] : ctx.members.filter((m) => m.id !== ctx.speaker.id).map((m) => m.name);
+    return { ok: true, pengumuman: a.text, kepada, peribadi: Boolean(to) };
   },
 
   async get_announcements(ctx) {
     const rows = await recentAnnouncements(ctx.familyId);
     return rows
-      .filter((a) => !a.read_by.includes(ctx.speaker.id))
-      .map((a) => ({ dari: nameOf(ctx, a.from_member), pengumuman: a.text, bila: `${myLongDate(new Date(a.created_at))}, ${myTime(new Date(a.created_at))}` }));
+      .filter((a) => forMe(a, ctx.speaker.id) && !a.read_by.includes(ctx.speaker.id))
+      .map((a) => ({ dari: nameOf(ctx, a.from_member), untuk: a.to_member ? "awak sahaja" : "semua", pengumuman: a.text, bila: `${myLongDate(new Date(a.created_at))}, ${myTime(new Date(a.created_at))}` }));
   },
 
   async ack_announcements(ctx) {
-    const rows = (await recentAnnouncements(ctx.familyId)).filter((a) => !a.read_by.includes(ctx.speaker.id));
+    const rows = (await recentAnnouncements(ctx.familyId)).filter((a) => forMe(a, ctx.speaker.id) && !a.read_by.includes(ctx.speaker.id));
     for (const a of rows) await table<Announcement>("announcements").update(a.id, { read_by: [...a.read_by, ctx.speaker.id] });
     return { ok: true, dibaca: rows.length };
   },
@@ -511,8 +519,8 @@ export const TOOL_SPECS = [
   ["get_location", "Lokasi keluarga sekarang: daerah, negeri dan zon waktu solat.", obj({})],
   ["set_location", "Tukar lokasi keluarga (sesiapa dalam keluarga boleh). Cuaca dan waktu solat ikut lokasi baru.", obj({ place: s("Nama daerah atau bandar, contoh: Johor Bahru, Shah Alam, Ipoh") }, ["place"])],
   ["get_today_summary", "Ringkasan hari ini: tugasan, acara, stok rendah, alat perlu servis, peringatan, cuaca, waktu solat dan pengumuman keluarga yang belum dibaca.", obj({})],
-  ["send_announcement", "Hantar pengumuman kepada semua ahli keluarga (Mak/Ayah sahaja). Guna bila Mak/Ayah kata 'umumkan', 'beritahu semua', 'pesan kepada semua'.", obj({ text: s("Isi pengumuman, ringkas, seperti diminta. Contoh: Kemas bilik sebelum maghrib") }, ["text"])],
-  ["get_announcements", "Pengumuman dari Mak/Ayah yang belum dibaca oleh orang yang bercakap.", obj({})],
+  ["send_announcement", "Hantar pengumuman kepada semua ahli keluarga, atau pesanan peribadi kepada seorang ahli. Sesiapa boleh hantar. Guna bila diminta 'umumkan', 'beritahu semua', 'beritahu Adik supaya...', 'pesan kat Kakak...'.", obj({ text: s("Isi pesanan, ringkas, seperti diminta. Contoh: Basuh baju sebelum asar"), to: s("Nama ahli untuk pesanan peribadi. Kosongkan atau 'semua' untuk semua orang") }, ["text"])],
+  ["get_announcements", "Pengumuman dan pesanan peribadi yang belum dibaca oleh orang yang bercakap.", obj({})],
   ["ack_announcements", "Tandakan semua pengumuman sudah dibaca (bila ahli kata 'baik', 'faham', 'ok noted' tentang pengumuman).", obj({})],
   ["list_events", "Senarai acara keluarga dalam beberapa hari akan datang.", obj({ start_in_days: { type: "integer", description: "Mula dari berapa hari lagi: 0 = hari ini, 1 = esok" }, days: { type: "integer", description: "Bilangan hari, lalai 7" } })],
   ["add_event", "Tambah acara ke kalendar keluarga.", obj({ title: s("Tajuk"), date: s("YYYY-MM-DD"), time: s("HH:MM 24 jam"), member: s("Nama ahli, jika untuk seorang"), location: s("Tempat") }, ["title", "date"])],

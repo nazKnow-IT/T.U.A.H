@@ -42,10 +42,13 @@ Built for **ILMUcode: Jom Bina** (1–7 Dec 2026).
 | News wall | Knowledge wall | Recipe wall |
 |---|---|---|
 | ![Berita](docs/screenshots/8-berita-laptop.jpg) | ![Paracetamol](docs/screenshots/12-maklumat-paracetamol.jpg) | ![Nasi lemak](docs/screenshots/13-resipi-nasi-lemak.jpg) |
-- **Pengumuman (Mak and Ayah):** a parent types or says *"Tuah, umumkan kepada semua: kemas
-  bilik sebelum maghrib"*. Everyone else sees it at the top of the Tuah screen, hears Tuah read
-  it, and taps *Baik, faham*. The parent sees who has read it and who is still waiting. Only
-  Mak and Ayah can send; the morning briefing mentions unread announcements first.
+- **Pengumuman and pesanan:** anyone in the family can send a notice to everyone
+  (*"Tuah, umumkan kepada semua: kemas bilik sebelum maghrib"*) or a personal message to one
+  person (*"Tuah, beritahu Adik supaya basuh baju sebelum asar"*), by voice or with the
+  *Pengumuman atau pesanan* button and a *Kepada* picker. The receiver sees it at the top of
+  the Tuah screen, hears Tuah read it, and taps *Baik, faham*. A personal message is shown
+  only to the receiver and the sender, and the sender sees who has read it and who is still
+  waiting. The morning briefing mentions unread messages first.
 - **Chat history:** each person's conversation with Tuah is kept and shown again next time,
   under *Hari ini* / *Semalam* headings. Only that person sees it, and they can clear it.
 - **Send Tuah a photo:** tap the camera in the ask box (*"Apa ni? Boleh masak apa?"*). ILMU
