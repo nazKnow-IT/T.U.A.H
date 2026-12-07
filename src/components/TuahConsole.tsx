@@ -179,7 +179,7 @@ export function TuahConsole() {
       <div className="text-center" aria-live="polite">
         <p className="text-sm font-medium text-holo">{STATE_LABEL[orb]}{speaker && orb === "listen" ? ` ${speaker.name}` : ""}</p>
         <p className="mt-1 text-sm text-tx3">
-          {locked ? "Masukkan PIN ibu bapa untuk bercakap dengan Tuah."
+          {locked ? "Log masuk dengan PIN untuk bercakap dengan Tuah."
             : listening ? "Tekan orb sekali lagi bila habis bercakap." : "Tekan orb dan bercakap, atau taip di bawah."}
         </p>
         {error && <p className="mt-2 text-sm text-bad" role="alert">{error}</p>}

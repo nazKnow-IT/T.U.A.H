@@ -20,11 +20,12 @@ export type TableName =
   | "appliances"
   | "reminders"
   | "messages"
-  | "ilmu_usage";
+  | "ilmu_usage"
+  | "purchases";
 
 const TABLES: TableName[] = [
   "families", "members", "chores", "pantry_items", "shopping_list",
-  "events", "appliances", "reminders", "messages", "ilmu_usage",
+  "events", "appliances", "reminders", "messages", "ilmu_usage", "purchases",
 ];
 
 type Row = { id: string };

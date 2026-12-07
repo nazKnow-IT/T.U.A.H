@@ -31,8 +31,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <FamilyProvider>
           {children}
           <AppNav />
-          <Splash />
         </FamilyProvider>
+        <Splash />
       </body>
     </html>
   );

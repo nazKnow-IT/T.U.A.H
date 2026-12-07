@@ -8,6 +8,6 @@ export async function GET() {
   const members = await getMembers(family.id);
   return NextResponse.json({
     family: { id: family.id, name: family.name },
-    members: members.map(({ id, name, role, avatar_color, points }) => ({ id, name, role, avatar_color, points })),
+    members: members.map(({ id, name, role, avatar_color, points, pin_hash }) => ({ id, name, role, avatar_color, points, pin_set: Boolean(pin_hash) })),
   });
 }

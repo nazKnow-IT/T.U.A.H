@@ -18,6 +18,7 @@ export type Member = {
   role: Role;
   avatar_color: string;
   points: number;
+  pin_hash?: string | null; // "salt:scrypt-hash", this member's own sign-in PIN
   created_at: string;
 };
 

@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   if (brainMode() !== "ilmu") return NextResponse.json({ useBrowser: true }, { status: 501 });
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Teks tidak sah." }, { status: 400 });
-  // Only a family member (parents unlocked with the PIN) may spend ILMU credit.
+  // Only a family member (signed in with their PIN) may spend ILMU credit.
   const g = await guardedContext(parsed.data.memberId);
   if ("error" in g) return NextResponse.json({ error: g.error, needPin: g.needPin }, { status: g.status });
   if (await overDailyLimit()) return NextResponse.json({ useBrowser: true }, { status: 429 });

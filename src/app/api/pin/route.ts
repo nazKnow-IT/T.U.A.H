@@ -1,43 +1,48 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { lockAll, pinIsSet, setFirstPin, speakerAllowed, unlock } from "@/lib/auth/pin";
+import { resetPin, sessionMember, signIn, signOut } from "@/lib/auth/pin";
 import { getFamily, getMembers } from "@/lib/family";
 
 export const dynamic = "force-dynamic";
 
-async function who(memberId: string | null) {
+async function everyone() {
   const family = await getFamily();
-  const speaker = (await getMembers(family.id)).find((m) => m.id === memberId) ?? null;
-  return { family, speaker };
+  return getMembers(family.id);
 }
 
-/** Does this member need the PIN, and is the PIN set yet? */
-export async function GET(req: Request) {
-  const { family, speaker } = await who(new URL(req.url).searchParams.get("memberId"));
-  if (!speaker) return NextResponse.json({ error: "Ahli keluarga tidak dijumpai." }, { status: 404 });
-  return NextResponse.json({
-    parent: speaker.role === "admin",
-    pinSet: pinIsSet(family),
-    unlocked: await speakerAllowed(family, speaker),
-  });
+/** Who is signed in on this device (null if nobody). */
+export async function GET() {
+  const me = await sessionMember(await everyone());
+  return NextResponse.json({ me: me?.id ?? null });
 }
 
-const Body = z.object({ memberId: z.string().min(1), pin: z.string().trim().max(6) });
+const SignIn = z.object({ memberId: z.string().min(1), pin: z.string().trim().max(6), remember: z.boolean().default(true) });
 
-/** Set the PIN the first time, otherwise unlock this parent on this device. */
+/** Sign in (or set your PIN the first time). */
 export async function POST(req: Request) {
-  const parsed = Body.safeParse(await req.json().catch(() => null));
+  const parsed = SignIn.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "PIN tidak sah." }, { status: 400 });
-  const { family, speaker } = await who(parsed.data.memberId);
-  if (!speaker) return NextResponse.json({ error: "Ahli keluarga tidak dijumpai." }, { status: 404 });
-  const result = pinIsSet(family)
-    ? await unlock(family, speaker, parsed.data.pin)
-    : await setFirstPin(family, speaker, parsed.data.pin);
+  const member = (await everyone()).find((m) => m.id === parsed.data.memberId);
+  if (!member) return NextResponse.json({ error: "Ahli keluarga tidak dijumpai." }, { status: 404 });
+  const result = await signIn(member, parsed.data.pin, parsed.data.remember);
   return NextResponse.json(result, { status: result.ok ? 200 : 403 });
 }
 
-/** Lock every parent on this device. */
+/** Sign out on this device. */
 export async function DELETE() {
-  await lockAll();
+  await signOut();
   return NextResponse.json({ ok: true });
+}
+
+const Reset = z.object({ target: z.string().min(1) });
+
+/** A signed-in parent resets someone's PIN. */
+export async function PATCH(req: Request) {
+  const parsed = Reset.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Permintaan tidak sah." }, { status: 400 });
+  const members = await everyone();
+  const target = members.find((m) => m.id === parsed.data.target);
+  if (!target) return NextResponse.json({ error: "Ahli keluarga tidak dijumpai." }, { status: 404 });
+  const result = await resetPin(await sessionMember(members), target);
+  return NextResponse.json(result, { status: result.ok ? 200 : 403 });
 }

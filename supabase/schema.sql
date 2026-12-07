@@ -150,3 +150,21 @@ create table if not exists tuah.ilmu_usage (
 create index if not exists ilmu_usage_created on tuah.ilmu_usage(created_at);
 alter table tuah.ilmu_usage enable row level security;
 grant all on tuah.ilmu_usage to service_role;
+
+-- Every family member signs in with their own PIN.
+alter table tuah.members add column if not exists pin_hash text;
+
+-- Receipt totals for "Belanja bulanan".
+create table if not exists tuah.purchases (
+  id uuid primary key default gen_random_uuid(),
+  family_id uuid not null references tuah.families(id) on delete cascade,
+  shop text not null default '',
+  total numeric(10,2) not null default 0,
+  items int not null default 0,
+  bought_on date not null default ((now() at time zone 'Asia/Kuala_Lumpur')::date),
+  member_id uuid references tuah.members(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index if not exists purchases_family_date on tuah.purchases (family_id, bought_on);
+alter table tuah.purchases enable row level security;
+grant all on tuah.purchases to service_role;

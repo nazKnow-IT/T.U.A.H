@@ -41,12 +41,13 @@ export function AppNav() {
   );
 }
 
-/** "Hai, siapa tu?" chips. */
+/** Family chips: the signed-in person is highlighted; tapping someone else asks for their PIN. */
 export function SpeakerPicker({ compact = false }: { compact?: boolean }) {
-  const { members, speaker, pick, locked, lock } = useFamily();
+  const { members, speaker, pick, lock } = useFamily();
+  const [admin, setAdmin] = useState(false);
   return (
-    <section aria-label="Siapa bercakap" className={compact ? "" : "mt-4"}>
-      {!compact && <p className="mb-2 text-sm text-tx3">Hai, siapa tu?</p>}
+    <section aria-label="Siapa guna Tuah" className={compact ? "" : "mt-4"}>
+      {!compact && <p className="mb-2 text-sm text-tx3">Hai {speaker?.name}! Tukar orang dengan tekan nama.</p>}
       <div className="flex flex-wrap items-center gap-2">
         {members.map((m) => {
           const on = m.id === speaker?.id;
@@ -62,33 +63,55 @@ export function SpeakerPicker({ compact = false }: { compact?: boolean }) {
             >
               <span className="size-2.5 rounded-full" style={{ background: m.avatar_color }} />
               {m.name}
-              {m.role === "admin" && <LockIcon open={on && !locked} />}
               <span className="font-mono text-xs opacity-70">{m.points}</span>
             </button>
           );
         })}
-        {speaker?.role === "admin" && !locked && (
-          <button onClick={lock} className="min-h-11 px-2 text-xs font-semibold text-tx3 underline-offset-4 hover:text-tx2 hover:underline">
-            Kunci
+        <button onClick={lock} className="min-h-11 px-2 text-xs font-semibold text-tx3 underline-offset-4 hover:text-tx2 hover:underline">
+          Log keluar
+        </button>
+        {speaker?.role === "admin" && (
+          <button onClick={() => setAdmin(!admin)} aria-expanded={admin}
+            className="min-h-11 px-2 text-xs font-semibold text-tx3 underline-offset-4 hover:text-tx2 hover:underline">
+            PIN keluarga
           </button>
         )}
       </div>
+      {admin && speaker?.role === "admin" && <PinAdmin />}
     </section>
   );
 }
 
-function LockIcon({ open }: { open: boolean }) {
+/** Parents: reset a family member's PIN (they choose a new one at their next sign-in). */
+function PinAdmin() {
+  const { members, resetPin } = useFamily();
+  const [note, setNote] = useState("");
+  async function reset(id: string, name: string) {
+    if (!confirm(`Set semula PIN ${name}? ${name} akan cipta PIN baru semasa log masuk.`)) return;
+    const r = await resetPin(id);
+    setNote(r.ok ? `PIN ${name} telah dikosongkan.` : r.error || "Gagal.");
+  }
   return (
-    <svg viewBox="0 0 24 24" className="size-3.5 opacity-70" fill="none" stroke="currentColor" strokeWidth="2" aria-label={open ? "PIN dibuka" : "Perlu PIN"}>
-      <rect x="5" y="11" width="14" height="9" rx="2" />
-      <path d={open ? "M8 11V8a4 4 0 0 1 7.5-2" : "M8 11V8a4 4 0 0 1 8 0v3"} />
-    </svg>
+    <div className="glass mt-3 rounded-2xl p-3 text-sm">
+      <p className="mb-2 text-xs text-tx3">Terlupa PIN? Kosongkan, kemudian dia cipta PIN baru.</p>
+      <ul className="flex flex-col gap-1">
+        {members.map((m) => (
+          <li key={m.id} className="flex min-h-11 items-center justify-between gap-2">
+            <span>{m.name} <span className="text-xs text-tx3">{m.pin_set ? "ada PIN" : "belum ada PIN"}</span></span>
+            {m.pin_set && (
+              <button onClick={() => reset(m.id, m.name)} className="min-h-11 px-2 text-xs font-semibold text-gold">Set semula</button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {note && <p className="mt-1 text-xs text-ok" role="status">{note}</p>}
+    </div>
   );
 }
 
 /** Page frame for the skill screens. */
 export function Screen({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
-  const { locked, askPin, speaker } = useFamily();
+  const { locked, askPin } = useFamily();
   return (
     <main className="songket mx-auto min-h-screen max-w-3xl px-4 pb-28 pt-4 sm:px-6">
       <header className="mb-4">
@@ -99,7 +122,7 @@ export function Screen({ title, sub, children }: { title: string; sub?: string; 
       <div className="mt-5">
         {locked ? (
           <div className="glass rounded-2xl p-6 text-center">
-            <p className="font-semibold">{speaker?.name}, masukkan PIN ibu bapa dahulu.</p>
+            <p className="font-semibold">Sila log masuk dengan PIN dahulu.</p>
             <button onClick={askPin} className="mt-3 min-h-11 rounded-full bg-gold px-5 text-sm font-bold text-[#1a0a12]">Masukkan PIN</button>
           </div>
         ) : children}

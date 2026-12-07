@@ -16,7 +16,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Tiada audio." }, { status: 400 });
   }
   if (audio.size > MAX_BYTES) return NextResponse.json({ error: "Rakaman terlalu panjang." }, { status: 413 });
-  // Only a family member (parents unlocked with the PIN) may spend ILMU credit.
+  // Only a family member (signed in with their PIN) may spend ILMU credit.
   const g = await guardedContext(String(form?.get("memberId") ?? ""));
   if ("error" in g) return NextResponse.json({ error: g.error, needPin: g.needPin }, { status: g.status });
   if (await overDailyLimit()) return NextResponse.json({ useBrowser: true }, { status: 429 });
