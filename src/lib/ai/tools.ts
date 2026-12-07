@@ -5,7 +5,7 @@ import { findPlace } from "../places";
 import { suggest } from "../recipes";
 import { daysUntil, myDate, myIso, myLongDate, myTime, addMonths } from "../time";
 import type {
-  Appliance, Chore, Family, FamilyEvent, Member, PantryItem, Purchase, Reminder, ShoppingItem,
+  Announcement, Appliance, Chore, Family, FamilyEvent, Member, PantryItem, Purchase, Reminder, ShoppingItem,
 } from "../types";
 
 const rm = (n: number) => `RM${n.toFixed(2)}`;
@@ -55,6 +55,15 @@ function serviceDue(a: Appliance): string | null {
   return addMonths(a.last_service ?? a.bought_on ?? myDate(), a.service_every_months);
 }
 
+/** Announcements from the last 7 days, newest first. */
+export async function recentAnnouncements(familyId: string): Promise<Announcement[]> {
+  const since = Date.now() - 7 * 86_400_000;
+  return (await table<Announcement>("announcements").list({ family_id: familyId }, "created_at"))
+    .map((a) => ({ ...a, read_by: Array.isArray(a.read_by) ? a.read_by : [] }))
+    .filter((a) => Date.parse(a.created_at) >= since)
+    .reverse();
+}
+
 /**
  * Daily chores come back the next day, weekly chores after 7 days. Run before reading chores.
  */
@@ -87,16 +96,42 @@ export const TOOLS: Record<string, ToolFn> = {
   },
 
   async get_today_summary(ctx) {
-    const [chores, events, pantry, appliances, reminders, weather, prayer, news] = await Promise.all([
+    const [chores, events, pantry, appliances, reminders, weather, prayer, news, notices] = await Promise.all([
       TOOLS.list_chores(ctx, {}), TOOLS.list_events(ctx, { days: 1 }),
       TOOLS.get_low_stock(ctx, {}), TOOLS.get_due_items(ctx, {}), TOOLS.list_reminders(ctx, {}),
       TOOLS.get_weather(ctx, { days: 1 }), TOOLS.get_prayer_times(ctx, {}),
       headlines().then((h) => h[0]?.title ?? null).catch(() => null),
+      TOOLS.get_announcements(ctx, {}),
     ]);
     return {
       tarikh: myLongDate(), masa: myTime(), tugasan: chores, acara: events, stok_rendah: pantry,
       alat: appliances, peringatan: reminders, cuaca: weather, solat: prayer, berita_utama: news,
+      pengumuman: notices,
     };
+  },
+
+  async send_announcement(ctx, args) {
+    if (ctx.speaker.role !== "admin") return { error: "Hanya Mak atau Ayah boleh buat pengumuman." };
+    const text = str(args.text).slice(0, 280);
+    if (!text) return { error: "Apa yang hendak diumumkan?" };
+    const a = await table<Announcement>("announcements").insert({
+      family_id: ctx.familyId, from_member: ctx.speaker.id, text, read_by: [ctx.speaker.id],
+    });
+    const others = ctx.members.filter((m) => m.id !== ctx.speaker.id).map((m) => m.name);
+    return { ok: true, pengumuman: a.text, kepada: others };
+  },
+
+  async get_announcements(ctx) {
+    const rows = await recentAnnouncements(ctx.familyId);
+    return rows
+      .filter((a) => !a.read_by.includes(ctx.speaker.id))
+      .map((a) => ({ dari: nameOf(ctx, a.from_member), pengumuman: a.text, bila: `${myLongDate(new Date(a.created_at))}, ${myTime(new Date(a.created_at))}` }));
+  },
+
+  async ack_announcements(ctx) {
+    const rows = (await recentAnnouncements(ctx.familyId)).filter((a) => !a.read_by.includes(ctx.speaker.id));
+    for (const a of rows) await table<Announcement>("announcements").update(a.id, { read_by: [...a.read_by, ctx.speaker.id] });
+    return { ok: true, dibaca: rows.length };
   },
 
   async list_events(ctx, args) {
@@ -475,7 +510,10 @@ export const TOOL_SPECS = [
   ["get_time", "Tarikh dan masa sekarang di Malaysia.", obj({})],
   ["get_location", "Lokasi keluarga sekarang: daerah, negeri dan zon waktu solat.", obj({})],
   ["set_location", "Tukar lokasi keluarga (sesiapa dalam keluarga boleh). Cuaca dan waktu solat ikut lokasi baru.", obj({ place: s("Nama daerah atau bandar, contoh: Johor Bahru, Shah Alam, Ipoh") }, ["place"])],
-  ["get_today_summary", "Ringkasan hari ini: tugasan, acara, stok rendah, alat perlu servis, peringatan, cuaca dan waktu solat.", obj({})],
+  ["get_today_summary", "Ringkasan hari ini: tugasan, acara, stok rendah, alat perlu servis, peringatan, cuaca, waktu solat dan pengumuman keluarga yang belum dibaca.", obj({})],
+  ["send_announcement", "Hantar pengumuman kepada semua ahli keluarga (Mak/Ayah sahaja). Guna bila Mak/Ayah kata 'umumkan', 'beritahu semua', 'pesan kepada semua'.", obj({ text: s("Isi pengumuman, ringkas, seperti diminta. Contoh: Kemas bilik sebelum maghrib") }, ["text"])],
+  ["get_announcements", "Pengumuman dari Mak/Ayah yang belum dibaca oleh orang yang bercakap.", obj({})],
+  ["ack_announcements", "Tandakan semua pengumuman sudah dibaca (bila ahli kata 'baik', 'faham', 'ok noted' tentang pengumuman).", obj({})],
   ["list_events", "Senarai acara keluarga dalam beberapa hari akan datang.", obj({ start_in_days: { type: "integer", description: "Mula dari berapa hari lagi: 0 = hari ini, 1 = esok" }, days: { type: "integer", description: "Bilangan hari, lalai 7" } })],
   ["add_event", "Tambah acara ke kalendar keluarga.", obj({ title: s("Tajuk"), date: s("YYYY-MM-DD"), time: s("HH:MM 24 jam"), member: s("Nama ahli, jika untuk seorang"), location: s("Tempat") }, ["title", "date"])],
   ["list_chores", "Tugasan rumah yang belum siap. Boleh tapis ikut ahli.", obj({ member: s("Nama ahli atau 'saya'") })],

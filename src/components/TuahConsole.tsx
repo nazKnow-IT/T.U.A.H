@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useFamily } from "./FamilyProvider";
+import { Announcements } from "./Announcements";
 import { InfoWall, type WallRequest } from "./InfoWall";
 import { NewsWall } from "./NewsWall";
 import { Orb, type OrbState } from "./Orb";
@@ -92,6 +93,7 @@ export function TuahConsole() {
   const shown = loadedFor === speakerId ? turns : [];
   const color = speaker?.avatar_color ?? "#E9B949";
   const ilmu = status?.brain === "ilmu";
+  const [noticeTick, setNoticeTick] = useState(0);
 
   useEffect(() => {
     fetch("/api/status").then((r) => r.json())
@@ -149,7 +151,7 @@ export function TuahConsole() {
         id: ++idRef.current, who: "tuah", text: data.reply, name: "Tuah", color, tools: data.tools, detail: data.detail, at: new Date().toISOString(), wall,
         note: data.fellBack ? "ILMU tidak dapat dihubungi, guna otak luar talian" : undefined,
       }]);
-      if (data.tools?.length) reloadMembers();
+      if (data.tools?.length) { reloadMembers(); setNoticeTick((n) => n + 1); }
       if (data.tools?.includes("get_news")) setNewsOpen(true);
       else if (wall) setInfo(wall);
       if (voiceOn) {
@@ -246,6 +248,7 @@ export function TuahConsole() {
       </header>
 
       <SpeakerPicker />
+      <Announcements ilmu={ilmu} voiceOn={voiceOn} refresh={noticeTick} />
 
       <button
         onClick={() => ask(`Taklimat ${partOfDay()} untuk saya`)}

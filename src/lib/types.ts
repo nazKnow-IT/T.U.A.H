@@ -117,3 +117,13 @@ export type Purchase = {
   member_id: string | null;
   created_at: string;
 };
+
+/** A notice from Mak or Ayah to the whole family. read_by holds member ids. */
+export type Announcement = {
+  id: string;
+  family_id: string;
+  from_member: string | null;
+  text: string;
+  read_by: string[];
+  created_at: string;
+};

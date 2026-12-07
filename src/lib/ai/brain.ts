@@ -9,8 +9,8 @@ import { offlineBrain } from "./offline";
 import type { ToolContext } from "./tools";
 import { overDailyLimit } from "./usage";
 
-const COMMAND_RE = /\b(dah|sudah|siap|selesai|tambah|masukkan|ingatkan|nak beli|kena beli|tinggal|duduk|pindah|lokasi|moved?|live in|living in)\b|^(tolong )?beli\b/;
-const ACTION_TOOLS = new Set(["mark_bought", "complete_chore", "add_to_shopping_list", "set_reminder", "set_location"]);
+const COMMAND_RE = /\b(dah|sudah|siap|selesai|tambah|masukkan|ingatkan|nak beli|kena beli|tinggal|duduk|pindah|lokasi|moved?|live in|living in|umumkan|buat pengumuman|beritahu semua|pesan kepada semua)\b|^(tolong )?beli\b/;
+const ACTION_TOOLS = new Set(["mark_bought", "complete_chore", "add_to_shopping_list", "set_reminder", "set_location", "send_announcement"]);
 
 export type TuahAnswer = { reply: string; tools: string[]; brain: BrainMode; fellBack?: boolean; detail?: boolean };
 

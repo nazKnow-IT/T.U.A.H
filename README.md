@@ -42,6 +42,10 @@ Built for **ILMUcode: Jom Bina** (1–7 Dec 2026).
 | News wall | Knowledge wall | Recipe wall |
 |---|---|---|
 | ![Berita](docs/screenshots/8-berita-laptop.jpg) | ![Paracetamol](docs/screenshots/12-maklumat-paracetamol.jpg) | ![Nasi lemak](docs/screenshots/13-resipi-nasi-lemak.jpg) |
+- **Pengumuman (Mak and Ayah):** a parent types or says *"Tuah, umumkan kepada semua: kemas
+  bilik sebelum maghrib"*. Everyone else sees it at the top of the Tuah screen, hears Tuah read
+  it, and taps *Baik, faham*. The parent sees who has read it and who is still waiting. Only
+  Mak and Ayah can send; the morning briefing mentions unread announcements first.
 - **Chat history:** each person's conversation with Tuah is kept and shown again next time,
   under *Hari ini* / *Semalam* headings. Only that person sees it, and they can clear it.
 - **Send Tuah a photo:** tap the camera in the ask box (*"Apa ni? Boleh masak apa?"*). ILMU
@@ -66,8 +70,8 @@ Built for **ILMUcode: Jom Bina** (1–7 Dec 2026).
   and common towns (Shah Alam, Bangi, Georgetown...) are understood.
 - **Alat:** appliances with warranty end and next service date.
 
-Tuah has 27 tools (add chore, complete chore, add to shopping list, mark bought, set pantry
-quantity, spending, weather, prayer times, recipes, set reminder, add event, set location, and more). The same tools
+Tuah has 30 tools (add chore, complete chore, add to shopping list, mark bought, set pantry
+quantity, spending, weather, prayer times, recipes, set reminder, add event, set location, send announcement, and more). The same tools
 are used by voice, by text and by the buttons on each screen.
 
 ## Two brains, one app

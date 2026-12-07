@@ -168,3 +168,16 @@ create table if not exists tuah.purchases (
 create index if not exists purchases_family_date on tuah.purchases (family_id, bought_on);
 alter table tuah.purchases enable row level security;
 grant all on tuah.purchases to service_role;
+
+-- Announcements from Mak or Ayah to everyone, with who has read them.
+create table if not exists tuah.announcements (
+  id uuid primary key default gen_random_uuid(),
+  family_id uuid not null references tuah.families(id) on delete cascade,
+  from_member uuid references tuah.members(id) on delete set null,
+  text text not null,
+  read_by jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists announcements_family_created on tuah.announcements (family_id, created_at desc);
+alter table tuah.announcements enable row level security;
+grant all on tuah.announcements to service_role;

@@ -37,6 +37,21 @@ export async function offlineBrain(ctx: ToolContext, raw: string): Promise<Reply
     return { reply: "Ini kecemasan. Hubungi 999 sekarang, dan beritahu orang dewasa berdekatan.", tools: [] };
   }
 
+  // Announcements: "umumkan kepada semua: kemas bilik sebelum maghrib", "ada pengumuman?"
+  const notice = text.match(/^(?:tuah[, ]+)?(?:tolong\s+)?(?:umumkan|buat pengumuman|beritahu semua(?: orang)?|pesan kepada semua)\s*(?:(?:kepada|pada|kat) (?:semua|semua orang|keluarga)\s*)?[:,-]?\s*(?:(?:supaya|untuk|yang|bahawa)\s+)?(.+)$/i);
+  if (notice?.[1]) {
+    const { tool, out } = await call("send_announcement", { text: cap(notice[1].replace(/[.!]+$/, "")) });
+    const o = out as { ok?: boolean; pengumuman?: string; kepada?: string[]; error?: string };
+    if (!o.ok) return { reply: o.error ?? "Tak dapat hantar pengumuman.", tools: [tool], final: true };
+    return { reply: `Baik ${name}, pengumuman dihantar kepada ${list(o.kepada ?? [])}: "${o.pengumuman}". Mereka akan nampak dan dengar bila buka Tuah.`, tools: [tool], final: true };
+  }
+  if (/\b(pengumuman|announcement)\b/.test(t)) {
+    const { tool, out } = await call("get_announcements");
+    const rows = out as { dari: string; pengumuman: string }[];
+    if (!Array.isArray(rows) || !rows.length) return { reply: "Tiada pengumuman baru untuk awak.", tools: [tool] };
+    return { reply: rows.map((r) => `Pengumuman dari ${r.dari}: ${r.pengumuman}.`).join(" "), tools: [tool] };
+  }
+
   // News: "apa berita utama hari ini?"
   if (/\b(berita|news|tajuk utama|isu semasa|headlines?)\b/.test(t)) {
     const { tool, out } = await call("get_news", { count: 3 });
