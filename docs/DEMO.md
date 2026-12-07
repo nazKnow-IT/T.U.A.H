@@ -1,7 +1,8 @@
-# TUAH: demo video plan (about 2 minutes)
+# TUAH: demo video plan (2 minutes)
 
-Check the ILMUcode submission form for its length limit first; if it is shorter, cut the scenes
-marked *(cut first)*.
+The official rules (hackathon.ilmu.ai/competitions/2) ask for **a 2-minute demo video**. The
+shot list below runs to 2:05, so cut the scene marked *(cut first)* to finish under 2:00.
+Submissions are due **8 Dec, 12 PM (Malaysia time)**; commits must be made between 1 and 7 Dec.
 
 **The story:** one Malaysian family morning. The kitchen runs out of things, nobody remembers
 whose turn it is to sweep, the kids argue about points. TUAH sorts it out, in Malay, with ILMU.
@@ -50,8 +51,12 @@ and a real family using it.
 
 ## Proof to attach with the submission
 
+The form asks for four things: the live link, the GitHub repo, the 2-minute video, and **one line
+on who it is for, plus proof they used it** (a screenshot, a quote or a photo).
+
 - Live link: https://tuah-five.vercel.app
 - Code: https://github.com/nazKnow-IT/T.U.A.H (public)
+- Who it is for: our own family (Mak, Ayah, Kakak, Adik, Tok), with a short quote from one of them.
 - Screenshot of https://tuah-five.vercel.app/api/status after real use (ILMU call counts per
   model; it never shows what was said).
 - Screenshot of the leaderboard (Tugasan) and **Belanja bulan ini** with real data.

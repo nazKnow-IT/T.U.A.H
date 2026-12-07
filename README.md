@@ -25,6 +25,8 @@ Built for **ILMUcode: Jom Bina** (1–7 Dec 2026).
 - **Tuah (voice):** one orb for the whole family, in the signed-in person's colour. Talk or
   type, in Malay or English. Questions get a fuller, JARVIS-style answer (main answer, the
   details, a next step) shown as a readout card with the data sources; commands stay short.
+- **Chat history:** each person's conversation with Tuah is kept and shown again next time,
+  under *Hari ini* / *Semalam* headings. Only that person sees it, and they can clear it.
 - **Send Tuah a photo:** tap the camera in the ask box (*"Apa ni? Boleh masak apa?"*). ILMU
   Vision looks at it and answers, knowing what is in the pantry. The photo is not stored.
 - **Taklimat pagi:** one tap (or *"Selamat pagi Tuah"*): weather, next prayer, your chores,
