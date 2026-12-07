@@ -283,3 +283,44 @@ export async function ilmuCheckPhoto(task: string, imageDataUrl: string): Promis
     return { pass: /lulus|ya|yes/i.test(raw), reason: raw.trim().slice(0, 200) || "Gambar telah disemak." };
   }
 }
+
+/**
+ * "Tuah, apa ni?" with a photo: ILMU Vision looks at it and answers JARVIS-style, knowing the
+ * family's pantry (so "boleh masak apa?" works). The photo is not stored.
+ */
+export async function ilmuSeeImage(ctx: ToolContext, text: string, imageDataUrl: string): Promise<string> {
+  const pantry = (await runTool(ctx, "get_pantry", {})) as { barang: string }[];
+  const stock = Array.isArray(pantry) ? pantry.map((p) => p.barang).join(", ") : "";
+  const res = await ilmuFetch("/chat/completions", {
+    method: "POST",
+    headers: { ...headers(), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: ILMU.visionModel,
+      temperature: 0.2,
+      max_tokens: 700,
+      messages: [
+        {
+          role: "system",
+          content: `${systemPrompt(ctx.speaker, ctx.members, true)}
+- Pengguna menghantar gambar. Lihat gambar dengan teliti dan jawab soalannya tentang gambar itu.
+- Sebut apa yang kamu nampak dengan tepat. Jika tidak pasti atau gambar kabur, katakan dengan jujur, jangan teka.
+- Barang dalam stok dapur keluarga: ${stock || "tiada data"}. Guna ini jika soalan tentang masakan atau dapur.
+- Jangan cuba kenal pasti siapa orang dalam gambar dari wajah mereka.`,
+        },
+        {
+          role: "user",
+          content: [
+            { type: "text", text },
+            { type: "image_url", image_url: { url: imageDataUrl } },
+          ],
+        },
+      ],
+    }),
+  }, 60_000);
+  const data = await res.json();
+  await recordUsage({
+    kind: "vision", model: ILMU.visionModel, bytes: imageDataUrl.length,
+    prompt_tokens: data.usage?.prompt_tokens ?? 0, completion_tokens: data.usage?.completion_tokens ?? 0,
+  });
+  return short(plain(String(data.choices?.[0]?.message?.content ?? "")), 1000);
+}

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useFamily } from "./FamilyProvider";
 import { Orb, type OrbState } from "./Orb";
 import { SpeakerPicker } from "./ui";
+import { shrink } from "@/lib/client/image";
 import {
   browserListen, canBrowserListen, canRecord, recordAudio, speak, stopSpeaking,
 } from "@/lib/client/speech";
@@ -11,6 +12,7 @@ import {
 type Status = { brain: "ilmu" | "offline"; speech: "ilmu" | "browser"; store: string };
 type Turn = {
   id: number; who: "user" | "tuah"; text: string; name: string; color: string; tools?: string[]; note?: string; detail?: boolean;
+  image?: string;
 };
 
 /** Where a detailed answer's facts came from, shown under it like a HUD readout. */
@@ -19,7 +21,7 @@ const SOURCES: Record<string, string> = {
   get_pantry: "Stok dapur", get_shopping_list: "Senarai beli-belah", suggest_recipes: "Resipi",
   list_chores: "Tugasan", get_leaderboard: "Mata keluarga", list_events: "Kalendar", get_low_stock: "Stok dapur",
   list_appliances: "Peralatan", get_due_items: "Peralatan", list_reminders: "Peringatan", get_location: "Lokasi keluarga",
-  get_time: "Jam",
+  get_time: "Jam", see_image: "ILMU Vision",
 };
 const sourcesOf = (tools: string[] = []) =>
   tools.length ? [...new Set(tools.map((t) => SOURCES[t] ?? "Data keluarga"))] : ["Pengetahuan ILMU"];
@@ -54,6 +56,8 @@ export function TuahConsole() {
   const [orb, setOrb] = useState<OrbState>("idle");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
+  const [photo, setPhoto] = useState<string | null>(null); // data URL waiting to be sent
+  const photoRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   const [voiceOn, setVoiceOn] = useState(true);
   const stopRef = useRef<(() => void) | null>(null);
@@ -80,18 +84,20 @@ export function TuahConsole() {
   }
 
   async function ask(text: string) {
-    const q = text.trim();
+    const img = photo;
+    const q = text.trim() || (img ? "Apa dalam gambar ini?" : "");
     if (!q || !speaker) return;
     if (locked) { askPin(); return; }
     setError("");
     setInput("");
+    setPhoto(null);
     stopSpeaking();
-    setTurns((t) => [...t, { id: ++idRef.current, who: "user", text: q, name: speaker.name, color }]);
+    setTurns((t) => [...t, { id: ++idRef.current, who: "user", text: q, name: speaker.name, color, image: img ?? undefined }]);
     setOrb("think");
     try {
       const { ok, data } = await api<{ reply: string; tools: string[]; fellBack?: boolean; detail?: boolean; error?: string }>("/api/tuah", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ memberId: speaker.id, text: q }),
+        body: JSON.stringify({ memberId: speaker.id, text: q, image: img ?? undefined }),
       });
       if (!ok) throw new Error(data.error || "Ralat");
       setTurns((t) => [...t, {
@@ -244,6 +250,10 @@ export function TuahConsole() {
               <p className="mb-0.5 text-xs font-semibold" style={{ color: t.who === "user" ? t.color : "var(--holo)" }}>
                 {t.name}
               </p>
+              {t.image && (
+                // eslint-disable-next-line @next/next/no-img-element -- a local data URL, never stored
+                <img src={t.image} alt="Gambar yang dihantar" className="mb-2 max-h-48 rounded-xl object-cover" />
+              )}
               <p className="leading-relaxed">{t.text}</p>
               {t.note && <p className="mt-1 text-xs text-warn">{t.note}</p>}
             </div>
@@ -254,25 +264,55 @@ export function TuahConsole() {
 
       <form
         onSubmit={(e) => { e.preventDefault(); ask(input); }}
-        className="glass sticky bottom-20 mt-4 flex items-center gap-2 rounded-full p-1.5 pl-4"
+        className="glass sticky bottom-20 mt-4 rounded-3xl p-1.5"
       >
+        {photo && (
+          <div className="flex items-center gap-3 px-2 pb-2 pt-1">
+            {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
+            <img src={photo} alt="Gambar untuk Tuah" className="size-14 rounded-xl object-cover" />
+            <p className="min-w-0 flex-1 text-xs text-tx2">Tanya tentang gambar ini, atau tekan Hantar.</p>
+            <button type="button" onClick={() => setPhoto(null)} aria-label="Buang gambar"
+              className="grid size-11 place-items-center rounded-full text-lg text-tx3 hover:text-tx">×</button>
+          </div>
+        )}
+        <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => photoRef.current?.click()}
+          disabled={busy || !speaker}
+          aria-label="Hantar gambar kepada Tuah"
+          className="grid size-11 shrink-0 place-items-center rounded-full text-tx2 hover:bg-white/5 hover:text-tx disabled:opacity-40"
+        >
+          <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+            <path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" />
+          </svg>
+        </button>
+        <input
+          ref={photoRef} type="file" accept="image/*" className="hidden"
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (f) setPhoto(await toDataUrl(await shrink(f, 1280, 0.8)));
+          }}
+        />
         <label htmlFor="q" className="sr-only">Tanya Tuah</label>
         <input
           id="q"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder={speaker ? `Tanya Tuah, ${speaker.name}...` : "Tanya Tuah..."}
+          placeholder={photo ? "Apa ni? Boleh masak apa?" : speaker ? `Tanya Tuah, ${speaker.name}...` : "Tanya Tuah..."}
           className="min-w-0 flex-1 bg-transparent py-2 text-tx outline-none placeholder:text-tx3"
           maxLength={500}
           autoComplete="off"
         />
         <button
           type="submit"
-          disabled={busy || !input.trim()}
-          className="min-h-11 rounded-full bg-gold px-5 text-sm font-bold text-[#1a0a12] disabled:opacity-40"
+          disabled={busy || (!input.trim() && !photo)}
+          className="min-h-11 shrink-0 rounded-full bg-gold px-5 text-sm font-bold text-[#1a0a12] disabled:opacity-40"
         >
           Hantar
         </button>
+        </div>
       </form>
     </main>
   );
@@ -302,4 +342,13 @@ function DetailCard({ turn }: { turn: Turn }) {
       </div>
     </div>
   );
+}
+
+function toDataUrl(blob: Blob): Promise<string> {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result));
+    r.onerror = () => rej(r.error);
+    r.readAsDataURL(blob);
+  });
 }

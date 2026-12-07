@@ -56,9 +56,12 @@ export const RECIPES: Recipe[] = [
     steps: ["Tumis cili kisar dan bawang sampai pecah minyak.", "Masukkan air asam jawa, gula dan garam.", "Masukkan sotong, masak sekejap supaya tidak liat."] },
 ];
 
-/** A YouTube search for the dish, so the family can watch someone cook it. */
-export const videoUrl = (name: string) =>
-  `https://www.youtube.com/results?search_query=${encodeURIComponent(`resipi ${name}`)}`;
+/** Malaysian cooking channels the family likes; links are YouTube searches, nothing is copied. */
+export const CREATORS = ["Khairul Aming", "Che Sayang"];
+
+/** A YouTube search for the dish (optionally from one creator), to watch someone cook it. */
+export const videoUrl = (name: string, creator?: string) =>
+  `https://www.youtube.com/results?search_query=${encodeURIComponent(creator ? `${name} ${creator}` : `resipi ${name}`)}`;
 
 const n = (s: string) => s.toLowerCase().trim();
 

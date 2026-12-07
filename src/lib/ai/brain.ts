@@ -4,7 +4,7 @@ import { speakerAllowed } from "../auth/pin";
 import { getFamily, getMembers } from "../family";
 import type { Message } from "../types";
 import { brainMode, type BrainMode } from "./config";
-import { DETAIL_RE, ilmuBrain } from "./ilmu";
+import { DETAIL_RE, ilmuBrain, ilmuSeeImage } from "./ilmu";
 import { offlineBrain } from "./offline";
 import type { ToolContext } from "./tools";
 import { overDailyLimit } from "./usage";
@@ -35,7 +35,7 @@ export async function guardedContext(memberId: string): Promise<{ ctx: ToolConte
 }
 
 /** One turn: question in, short spoken answer out. Saves text only, never audio. */
-export async function askTuah(ctx: ToolContext, text: string): Promise<TuahAnswer> {
+export async function askTuah(ctx: ToolContext, text: string, image?: string): Promise<TuahAnswer> {
   const msgs = table<Message>("messages");
   const history = (await msgs.list({ family_id: ctx.familyId, member_id: ctx.speaker.id }, "created_at"))
     // Only the current conversation: older answers hold stale numbers the model may copy.
@@ -45,6 +45,25 @@ export async function askTuah(ctx: ToolContext, text: string): Promise<TuahAnswe
 
   let answer: TuahAnswer | null = null;
   const useIlmu = brainMode() === "ilmu" && !(await overDailyLimit());
+
+  // A photo with the question: ILMU Vision answers. The photo itself is never saved.
+  if (image) {
+    if (!useIlmu) {
+      answer = { reply: "Tuah perlukan ILMU untuk melihat gambar. Cuba lagi sebentar nanti.", tools: [], brain: "offline" };
+    } else {
+      try {
+        const reply = await ilmuSeeImage(ctx, text, image);
+        answer = { reply: reply || "Maaf, Tuah tak dapat lihat gambar itu dengan jelas.", tools: ["see_image"], brain: "ilmu", detail: Boolean(reply) };
+      } catch (e) {
+        console.error("[tuah] image failed", e);
+        answer = { reply: "Maaf, Tuah tak dapat baca gambar itu sekarang. Cuba lagi.", tools: [], brain: "ilmu" };
+      }
+    }
+    const base = { family_id: ctx.familyId, member_id: ctx.speaker.id, brain: answer.brain };
+    await msgs.insert({ ...base, role: "user", text: `[gambar] ${text}`, tools_used: [] });
+    await msgs.insert({ ...base, role: "assistant", text: answer.reply, tools_used: answer.tools });
+    return answer;
+  }
 
   // Clear commands ("dah beli telur", "dah siap sapu lantai", "tambah gula dalam senarai") go
   // through the exact command parser even with ILMU: it never claims a change it did not make.

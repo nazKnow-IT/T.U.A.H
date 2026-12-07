@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFamily } from "@/components/FamilyProvider";
 import { Card, Empty, Pill, Screen, Toast, nameOf, useBoard } from "@/components/ui";
 import { shrink } from "@/lib/client/image";
-import { suggest, videoUrl } from "@/lib/recipes";
+import { CREATORS, hasIngredient, suggest, videoUrl } from "@/lib/recipes";
 
 const PLACES: Record<string, string> = { peti_sejuk: "Peti sejuk", freezer: "Freezer", almari: "Almari" };
 
@@ -13,12 +13,16 @@ export default function DapurPage() {
   const [item, setItem] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [allRecipes, setAllRecipes] = useState(false);
+  const [want, setWant] = useState<string[]>([]); // "saya nak guna" ingredients
   const [spent, setSpent] = useState(0); // bumps the spending card after a receipt is saved
 
-  const recipes = useMemo(
-    () => suggest((board?.pantry ?? []).filter((p) => p.qty > 0).map((p) => p.name)).slice(0, allRecipes ? undefined : 4),
-    [board?.pantry, allRecipes],
+  const inStock = useMemo(() => (board?.pantry ?? []).filter((p) => p.qty > 0).map((p) => p.name), [board?.pantry]);
+  // Recipes ranked by what is in the kitchen; picking ingredients keeps only dishes that use them all.
+  const matching = useMemo(
+    () => suggest(inStock).filter((r) => want.every((w) => r.ingredients.some((i) => hasIngredient([w], i)))),
+    [inStock, want],
   );
+  const recipes = allRecipes ? matching : matching.slice(0, 5);
   const low = board?.pantry.filter((p) => p.qty <= p.low_at || (p.expires_in !== null && p.expires_in <= 2)) ?? [];
   const toBuy = low.filter((p) => !board?.shopping.some((s) => s.item.toLowerCase() === p.name.toLowerCase()));
 
@@ -100,31 +104,65 @@ export default function DapurPage() {
       </Card>
 
       <Card title="Nak masak apa?" className="mt-3">
-        <p className="-mt-1 mb-2 text-xs text-tx3">Ikut bahan yang ada di dapur.</p>
+        <p className="-mt-1 mb-2 text-xs text-tx3">Ikut bahan yang ada di dapur. Tekan bahan yang nak digunakan.</p>
         {!board && <Empty>Memuat...</Empty>}
+        {board && inStock.length > 0 && (
+          <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Bahan yang ada">
+            {inStock.map((name) => {
+              const on = want.includes(name);
+              return (
+                <button key={name} aria-pressed={on}
+                  onClick={() => setWant((w) => (on ? w.filter((x) => x !== name) : [...w, name]))}
+                  className={`min-h-9 rounded-full border px-3 text-xs font-semibold transition-colors ${on ? "border-gold bg-gold/15 text-gold" : "border-edge text-tx2 hover:text-tx"}`}>
+                  {on ? "✓ " : ""}{name}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {board && matching.length === 0 && <Empty>Tiada resipi guna semua bahan itu. Buang satu pilihan.</Empty>}
         <ul className="flex flex-col gap-2">
           {board && recipes.map((r) => (
             <li key={r.name} className="rounded-xl border border-edge">
               <button onClick={() => setOpen(open === r.name ? null : r.name)} aria-expanded={open === r.name}
                 className="flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2 text-left">
-                <span className="font-semibold">{r.name}</span>
-                <span className="flex items-center gap-2 text-xs">
+                <span className="min-w-0">
+                  <span className="block font-semibold">{r.name}</span>
+                  <span className="block truncate text-xs text-tx3">
+                    {r.tiada.length === 0 ? "Semua bahan ada" : `Kurang: ${r.tiada.join(", ")}`}
+                  </span>
+                </span>
+                <span className="flex shrink-0 items-center gap-2 text-xs">
                   <span className="font-mono text-tx3">{r.minutes} min</span>
-                  <Pill tone={r.tiada.length === 0 ? "ok" : r.score >= 0.5 ? "holo" : "muted"}>{r.ada.length}/{r.ingredients.length} bahan</Pill>
+                  <Pill tone={r.tiada.length === 0 ? "ok" : r.tiada.length === 1 ? "holo" : "muted"}>
+                    {r.tiada.length === 0 ? "Boleh masak!" : `${r.ada.length}/${r.ingredients.length} bahan`}
+                  </Pill>
                 </span>
               </button>
               {open === r.name && (
                 <div className="border-t border-edge px-3 py-2 text-sm">
+                  <p className="mb-2 flex flex-wrap gap-x-3 gap-y-1">
+                    {r.ingredients.map((i) => (
+                      <span key={i} className={r.ada.includes(i) ? "text-ok" : "text-tx3 line-through decoration-bad/60"}>
+                        {r.ada.includes(i) ? "✓" : "✗"} {i}
+                      </span>
+                    ))}
+                  </p>
                   {r.tiada.length > 0 && (
                     <p className="mb-2 text-tx2">
-                      Perlu: {r.tiada.join(", ")}{" "}
+                      Perlu beli: {r.tiada.join(", ")}{" "}
                       <button onClick={() => run("add_to_shopping_list", { items: r.tiada }, () => "Bahan ditambah ke senarai.")}
                         className="font-semibold text-holo">+ senarai</button>
                     </p>
                   )}
                   <ol className="list-decimal pl-5 text-tx2">{r.steps.map((s) => <li key={s}>{s}</li>)}</ol>
-                  <a href={videoUrl(r.name)} target="_blank" rel="noopener noreferrer"
-                    className="mt-2 inline-block min-h-11 py-3 font-semibold text-holo">Tonton cara masak ↗</a>
+                  <p className="mt-2 text-xs text-tx3">Tonton cara masak di YouTube:</p>
+                  <div className="flex flex-wrap gap-x-4">
+                    {[undefined, ...CREATORS].map((c) => (
+                      <a key={c ?? "all"} href={videoUrl(r.name, c)} target="_blank" rel="noopener noreferrer"
+                        className="inline-block min-h-11 py-3 font-semibold text-holo">{c ?? "Semua video"} ↗</a>
+                    ))}
+                  </div>
                 </div>
               )}
             </li>
@@ -132,7 +170,7 @@ export default function DapurPage() {
         </ul>
         {board && (
           <button onClick={() => setAllRecipes(!allRecipes)} className="mt-2 min-h-11 text-sm font-semibold text-gold">
-            {allRecipes ? "Tunjuk 4 sahaja" : "Lihat semua resipi"}
+            {allRecipes ? "Tunjuk 5 sahaja" : `Lihat semua (${matching.length})`}
           </button>
         )}
       </Card>

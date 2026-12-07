@@ -25,13 +25,17 @@ Built for **ILMUcode: Jom Bina** (1–7 Dec 2026).
 - **Tuah (voice):** one orb for the whole family, in the signed-in person's colour. Talk or
   type, in Malay or English. Questions get a fuller, JARVIS-style answer (main answer, the
   details, a next step) shown as a readout card with the data sources; commands stay short.
+- **Send Tuah a photo:** tap the camera in the ask box (*"Apa ni? Boleh masak apa?"*). ILMU
+  Vision looks at it and answers, knowing what is in the pantry. The photo is not stored.
 - **Taklimat pagi:** one tap (or *"Selamat pagi Tuah"*): weather, next prayer, your chores,
   today's events and what is running out, spoken in under a minute, from the family's real data.
 - **Rumah:** today at a glance: next prayer, weather, events, reminders, what needs attention.
 - **Tugasan:** chores with points and a leaderboard. Photo proof for chores that need it.
   Daily and weekly chores come back by themselves. Parents add chores.
 - **Dapur:** pantry with low-stock and expiry flags, a shared shopping list, and recipe
-  ideas from what is in stock (24 Malaysian dishes built in, each with a link to cooking videos). **Imbas resit:** photograph a
+  ideas from what is in stock: 24 Malaysian dishes, ranked by what you have, each showing what is
+  missing. Tap ingredients (*Ayam*, *Santan*) to see only dishes that use them. Each dish links to
+  YouTube cooking videos (all, Khairul Aming, Che Sayang). **Imbas resit:** photograph a
   shop receipt, ILMU Vision reads the items, the family checks the list, the pantry goes up
   and bought items leave the shopping list. **Belanja bulan ini:** the receipt total is
   recorded; Dapur shows this month's spending by shop against last month, and Tuah answers
@@ -58,6 +62,7 @@ TUAH works with **no API key at all**, and switches to ILMU when a key is added.
 | Speaking | Browser voice | `ilmu-tts-v2.1` |
 | Photo proof | Accepted | Checked by ILMU vision |
 | Receipt scan | Not available (add items by hand) | Read by ILMU vision |
+| Photo questions | Not available | Answered by ILMU vision |
 
 If ILMU cannot be reached, Tuah falls back to the offline brain and says so. Every ILMU
 call is logged (counts only, no audio or text) and there is a daily cap
