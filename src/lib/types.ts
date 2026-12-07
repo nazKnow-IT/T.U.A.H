@@ -106,3 +106,14 @@ export type Message = {
 
 /** What the browser needs to know about who is talking. */
 export type Speaker = Pick<Member, "id" | "name" | "role" | "avatar_color">;
+
+export type Purchase = {
+  id: string;
+  family_id: string;
+  shop: string;
+  total: number;
+  items: number;
+  bought_on: string; // YYYY-MM-DD
+  member_id: string | null;
+  created_at: string;
+};

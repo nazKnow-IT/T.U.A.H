@@ -25,6 +25,9 @@ to ILMU for chat, speech-to-text, text-to-speech and vision. No code change need
 - [x] Animated orb (idle / listen / think / speak), tinted per family member
 - [x] "Hai, siapa tu?" member picker
 - [x] PIN for parents (first parent sets it; 4–6 digits; per device, 30 days; "Kunci" locks)
+- [x] Mon 7 Dec: replaced by a PIN for **every** member ("Siapa anda?" screen, server checks the
+      signed-in person on every request, "Ingat saya" 30 days or 10-min idle sign-out, parents reset PINs)
+- [x] Mon 7 Dec: animated splash screen on first open
 - [x] Hold-to-talk + text box; transcript bubbles
 - [x] Speech without the key: browser speech recognition + browser voice (ms-MY)
 - [x] Offline brain understands common Malay commands and calls the same tools
@@ -66,6 +69,15 @@ to ILMU for chat, speech-to-text, text-to-speech and vision. No code change need
 - [x] Receipt scan (`ilmu-vision-v1.3`) on Dapur: reads items and quantities, matches them to
       the pantry and shopping list, family confirms before saving. Tested on a Mydin receipt
 - [x] Prayer times for esok / lusa / up to 6 days (e-Solat week data)
+- [x] Mon 7 Dec: **JARVIS mode**: questions get 4–7 sentences (answer, details, next step) shown as a
+      readout card with sources; commands stay short
+- [x] Mon 7 Dec: **Taklimat pagi** button: the server fetches today's summary first so the model
+      cannot invent chores or prayer times (it did once in testing before this fix)
+- [x] Mon 7 Dec: **Belanja bulanan**: receipt total and date read by vision, saved on confirm,
+      Dapur card by shop vs last month, `get_spending` tool for voice
+- [x] Mon 7 Dec: 24 recipes (14 more), "Tonton cara masak" opens a YouTube search
+- [x] Weather always returns 3+ days labelled hari ini / esok / lusa (mini answered "esok" from
+      today's forecast)
 - [x] **Lokasi**: anyone in the family sets the location (Cuaca screen or voice, "kami tinggal di
       Ipoh"). 168 MET districts mapped to state + JAKIM zone (`src/lib/places.ts`); weather,
       warnings and prayer times follow it

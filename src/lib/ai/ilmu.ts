@@ -18,11 +18,18 @@ const FAMILY_RE = new RegExp([
   "ribut", "servis", "waranti", "alat", "aircond", "ingatkan", "peringatan", "acara", "jadual",
   "kalendar", "markah", "mata", "hari ini", "harini", "apa cerita", "siap", "selesai", "tambah",
   "shopping", "pantry", "recipe", "cook", "weather", "prayer", "remind", "points", "today",
-  "lokasi", "tinggal", "pindah", "location", "moved", "live in",
+  "lokasi", "tinggal", "pindah", "location", "moved", "live in", "belanja", "perbelanjaan", "spend",
+  "taklimat", "briefing", "selamat pagi",
 ].join("|"));
 
 /** The question names a day other than today. */
 const DAY_RE = /\b(esok|besok|lusa|tulat|tomorrow|isnin|selasa|rabu|khamis|jumaat|sabtu|ahad|minggu|hari lagi|\d{1,2} (hb|dis|jan))\b/;
+
+/** Questions and searches get a fuller JARVIS-style answer; commands and chit-chat stay short. */
+export const DETAIL_RE = /\?|\b(apa|apakah|kenapa|mengapa|bagaimana|macam ?mana|camne|bila|berapa|siapa|di ?mana|terangkan|jelaskan|ceritakan|cerita|beritahu|info|maklumat|cari|carikan|senaraikan|taklimat|selamat pagi|briefing|what|why|how|when|who|where|explain|tell me|search|find)\b/;
+
+/** A briefing or day summary: answered from get_today_summary, fetched before the model runs. */
+const BRIEFING_RE = /\b(taklimat|briefing|selamat pagi|apa cerita hari ini|ringkasan hari)\b/;
 
 /** Replies are spoken aloud: drop think blocks and markdown, keep plain sentences. */
 function plain(text: string) {
@@ -66,13 +73,25 @@ export async function ilmuBrain(
   ctx: ToolContext,
   text: string,
   history: { role: "user" | "assistant"; text: string }[],
-): Promise<{ reply: string; tools: string[] }> {
+  detail = false,
+): Promise<{ reply: string; tools: string[]; detail: boolean }> {
   const messages: ChatMsg[] = [
-    { role: "system", content: systemPrompt(ctx.speaker, ctx.members) },
+    { role: "system", content: systemPrompt(ctx.speaker, ctx.members, detail) },
     ...history.slice(-8).map((h) => ({ role: h.role, content: h.text }) as ChatMsg),
     { role: "user", content: text },
   ];
   const used: string[] = [];
+
+  // A briefing must come from the family's real data, never from the model's guess:
+  // fetch today's summary first and give it to the model with the question.
+  if (BRIEFING_RE.test(text.toLowerCase())) {
+    const summary = await runTool(ctx, "get_today_summary", {});
+    used.push("get_today_summary");
+    messages[messages.length - 1] = {
+      role: "user",
+      content: `${text}\n\n(Sistem: data keluarga hari ini dari get_today_summary. Guna data ini sahaja, jangan reka:)\n${JSON.stringify(summary)}`,
+    };
+  }
   let nudged = false;
 
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
@@ -82,8 +101,8 @@ export async function ilmuBrain(
       body: JSON.stringify({
         model: ILMU.chatModel,
         messages,
-        temperature: 0.4,
-        max_tokens: 400,
+        temperature: detail ? 0.2 : 0.4,
+        max_tokens: detail ? 900 : 400,
         // Last round: no more tools, force a spoken answer.
         ...(round < MAX_TOOL_ROUNDS ? { tools: TOOL_SPECS, tool_choice: "auto" } : {}),
       }),
@@ -106,8 +125,8 @@ export async function ilmuBrain(
         });
         continue;
       }
-      const reply = short(plain(String(msg.content ?? "")));
-      return { reply: reply || "Maaf, Tuah tak dapat jawab sekarang.", tools: used };
+      const reply = short(plain(String(msg.content ?? "")), detail ? 1000 : 320);
+      return { reply: reply || "Maaf, Tuah tak dapat jawab sekarang.", tools: used, detail: detail && Boolean(reply) };
     }
     messages.push({ role: "assistant", content: msg.content ?? null, tool_calls: calls });
     for (const c of calls) {
@@ -120,7 +139,7 @@ export async function ilmuBrain(
       messages.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(out) });
     }
   }
-  return { reply: "Maaf, soalan itu terlalu panjang untuk Tuah. Cuba tanya sedikit demi sedikit.", tools: used };
+  return { reply: "Maaf, soalan itu terlalu panjang untuk Tuah. Cuba tanya sedikit demi sedikit.", tools: used, detail: false };
 }
 
 /** Speech to text with ilmu-asr-v4.2. Accepts webm/ogg/mp3/wav/m4a. */
@@ -165,7 +184,7 @@ export type ReceiptLine = { line: string; name: string; qty: number; pantry: str
  */
 export async function ilmuReadReceipt(
   imageDataUrl: string, pantry: { name: string; unit: string }[], listNames: string[],
-): Promise<{ shop: string; items: ReceiptLine[] }> {
+): Promise<{ shop: string; total: number; date: string; items: ReceiptLine[] }> {
   const res = await ilmuFetch("/chat/completions", {
     method: "POST",
     headers: { ...headers(), "Content-Type": "application/json" },
@@ -178,8 +197,9 @@ export async function ilmuReadReceipt(
           role: "system",
           content: [
             "Kamu membaca resit kedai runcit Malaysia. Balas JSON sahaja, tiada teks lain:",
-            '{"kedai": "nama kedai atau kosong", "barang": [{"baris": "teks asal pada resit", "nama": "nama ringkas dalam Bahasa Melayu, contoh Gula", "kuantiti": 1, "stok": "nama dari SENARAI STOK atau null", "senarai": "nama dari SENARAI BELI atau null"}]}',
-            "Hanya barang makanan dan barang dapur. Abaikan jumlah, cukai, diskaun, bayaran dan baki.",
+            '{"kedai": "nama kedai atau kosong", "jumlah": 0, "tarikh": "YYYY-MM-DD atau kosong", "barang": [{"baris": "teks asal pada resit", "nama": "nama ringkas dalam Bahasa Melayu, contoh Gula", "kuantiti": 1, "stok": "nama dari SENARAI STOK atau null", "senarai": "nama dari SENARAI BELI atau null"}]}',
+            "jumlah ialah JUMLAH BESAR yang dibayar dalam RM (nombor sahaja, contoh 45.80). tarikh ialah tarikh pada resit.",
+            "Dalam barang, hanya barang makanan dan barang dapur. Abaikan baris jumlah, cukai, diskaun, bayaran dan baki.",
             "Kuantiti biasanya pada baris di bawah nama barang, contoh \"3 x 2.49\" bermaksud 3 unit dibeli. Jika tiada, 1.",
             "Jika barang padan dengan stok, kira kuantiti dalam unit stok itu: contoh stok Telur unit biji, resit TELUR 10BJ x 1 = 10. Stok Gula unit kg, GULA 1KG x 2 = 2.",
             "stok dan senarai mesti sama tepat dengan nama dalam senarai yang diberi, atau null.",
@@ -201,7 +221,7 @@ export async function ilmuReadReceipt(
     prompt_tokens: data.usage?.prompt_tokens ?? 0, completion_tokens: data.usage?.completion_tokens ?? 0,
   });
   const raw = String(data.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "");
-  let o: { kedai?: unknown; barang?: unknown } = {};
+  let o: { kedai?: unknown; jumlah?: unknown; tarikh?: unknown; barang?: unknown } = {};
   try { o = JSON.parse(raw.match(/\{[\s\S]*\}/)?.[0] ?? "{}"); } catch { /* unreadable */ }
   const rows = Array.isArray(o.barang) ? (o.barang as Record<string, unknown>[]) : [];
   const pick = (v: unknown, names: string[]) => {
@@ -210,6 +230,8 @@ export async function ilmuReadReceipt(
   };
   return {
     shop: String(o.kedai ?? "").slice(0, 60),
+    total: Math.max(0, Math.round((Number(String(o.jumlah ?? 0).replace(/[^\d.]/g, "")) || 0) * 100) / 100),
+    date: /^\d{4}-\d{2}-\d{2}$/.test(String(o.tarikh ?? "")) ? String(o.tarikh) : "",
     items: rows.slice(0, 40).map((r) => ({
       line: String(r.baris ?? r.nama ?? "").slice(0, 80),
       name: String(r.nama ?? r.baris ?? "").trim().slice(0, 40),

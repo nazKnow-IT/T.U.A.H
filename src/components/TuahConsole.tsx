@@ -9,7 +9,21 @@ import {
 } from "@/lib/client/speech";
 
 type Status = { brain: "ilmu" | "offline"; speech: "ilmu" | "browser"; store: string };
-type Turn = { id: number; who: "user" | "tuah"; text: string; name: string; color: string; tools?: string[]; note?: string };
+type Turn = {
+  id: number; who: "user" | "tuah"; text: string; name: string; color: string; tools?: string[]; note?: string; detail?: boolean;
+};
+
+/** Where a detailed answer's facts came from, shown under it like a HUD readout. */
+const SOURCES: Record<string, string> = {
+  get_weather: "MET Malaysia", get_prayer_times: "JAKIM e-Solat", get_today_summary: "Ringkasan keluarga",
+  get_pantry: "Stok dapur", get_shopping_list: "Senarai beli-belah", suggest_recipes: "Resipi",
+  list_chores: "Tugasan", get_leaderboard: "Mata keluarga", list_events: "Kalendar", get_low_stock: "Stok dapur",
+  list_appliances: "Peralatan", get_due_items: "Peralatan", list_reminders: "Peringatan", get_location: "Lokasi keluarga",
+  get_time: "Jam",
+};
+const sourcesOf = (tools: string[] = []) =>
+  tools.length ? [...new Set(tools.map((t) => SOURCES[t] ?? "Data keluarga"))] : ["Pengetahuan ILMU"];
+const sentences = (text: string) => text.match(/[^.!?]+[.!?]*/g)?.map((s) => s.trim()).filter(Boolean) ?? [text];
 
 const SUGGESTIONS = [
   "Apa cerita hari ini?",
@@ -23,6 +37,12 @@ const SUGGESTIONS = [
   "Ada alat perlu servis?",
   "Siapa paling banyak mata?",
 ];
+
+/** Pagi, petang or malam, by Malaysia time. */
+function partOfDay() {
+  const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Kuala_Lumpur" }).format(new Date()));
+  return h < 12 ? "pagi" : h < 19 ? "petang" : "malam";
+}
 
 const STATE_LABEL: Record<OrbState, string> = {
   idle: "Sedia", listen: "Mendengar", think: "Berfikir", speak: "Bercakap",
@@ -69,13 +89,13 @@ export function TuahConsole() {
     setTurns((t) => [...t, { id: ++idRef.current, who: "user", text: q, name: speaker.name, color }]);
     setOrb("think");
     try {
-      const { ok, data } = await api<{ reply: string; tools: string[]; fellBack?: boolean; error?: string }>("/api/tuah", {
+      const { ok, data } = await api<{ reply: string; tools: string[]; fellBack?: boolean; detail?: boolean; error?: string }>("/api/tuah", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ memberId: speaker.id, text: q }),
       });
       if (!ok) throw new Error(data.error || "Ralat");
       setTurns((t) => [...t, {
-        id: ++idRef.current, who: "tuah", text: data.reply, name: "Tuah", color, tools: data.tools,
+        id: ++idRef.current, who: "tuah", text: data.reply, name: "Tuah", color, tools: data.tools, detail: data.detail,
         note: data.fellBack ? "ILMU tidak dapat dihubungi, guna otak luar talian" : undefined,
       }]);
       if (data.tools?.length) reloadMembers();
@@ -165,6 +185,21 @@ export function TuahConsole() {
 
       <SpeakerPicker />
 
+      <button
+        onClick={() => ask(`Taklimat ${partOfDay()} untuk saya`)}
+        disabled={busy || !speaker}
+        className="hud mt-4 flex min-h-14 w-full items-center gap-3 rounded-2xl border border-holo/30 bg-holo/[0.05] px-4 text-left disabled:opacity-50"
+      >
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-holo/15 text-lg" aria-hidden>
+          {partOfDay() === "malam" ? "☾" : "☀"}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-bold">Taklimat {partOfDay()}</span>
+          <span className="block truncate text-xs text-tx3">Cuaca, solat, tugasan dan dapur, dalam satu minit</span>
+        </span>
+        <span className="font-mono text-xs text-holo">MAIN ▸</span>
+      </button>
+
       <section className="relative mx-auto mt-2 aspect-square w-full max-w-[360px]">
         <button
           onClick={talk}
@@ -200,7 +235,7 @@ export function TuahConsole() {
             ))}
           </div>
         )}
-        {turns.map((t) => (
+        {turns.map((t) => t.detail ? <DetailCard key={t.id} turn={t} /> : (
           <div key={t.id} className={`rise flex ${t.who === "user" ? "justify-end" : "justify-start"}`}>
             <div
               className={`max-w-[85%] rounded-2xl px-4 py-3 ${t.who === "user" ? "bg-white/8" : "glass"}`}
@@ -240,5 +275,31 @@ export function TuahConsole() {
         </button>
       </form>
     </main>
+  );
+}
+
+/** JARVIS-style answer: the main answer large, the details as readout lines, then the sources. */
+function DetailCard({ turn }: { turn: Turn }) {
+  const [main, ...rest] = sentences(turn.text);
+  return (
+    <div className="rise flex justify-start">
+      <div className="hud relative w-full max-w-[92%] overflow-hidden rounded-2xl border border-holo/30 bg-holo/[0.04] px-4 py-3">
+        <p className="mb-1.5 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.25em] text-holo">
+          <span className="size-1.5 animate-pulse rounded-full bg-holo" /> Tuah · Analisis
+        </p>
+        <p className="text-lg font-semibold leading-snug">{main}</p>
+        {rest.length > 0 && (
+          <ul className="mt-2 flex flex-col gap-1.5 border-l border-holo/30 pl-3 text-sm leading-relaxed text-tx2">
+            {rest.map((s, i) => <li key={i}>{s}</li>)}
+          </ul>
+        )}
+        <p className="mt-3 flex flex-wrap gap-1.5">
+          {sourcesOf(turn.tools).map((s) => (
+            <span key={s} className="rounded-full border border-edge px-2 py-0.5 font-mono text-[10px] text-tx3">{s}</span>
+          ))}
+        </p>
+        {turn.note && <p className="mt-1 text-xs text-warn">{turn.note}</p>}
+      </div>
+    </div>
   );
 }

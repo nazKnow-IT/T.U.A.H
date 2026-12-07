@@ -5,8 +5,12 @@ import { findPlace } from "../places";
 import { suggest } from "../recipes";
 import { daysUntil, myDate, myIso, myLongDate, myTime, addMonths } from "../time";
 import type {
-  Appliance, Chore, Family, FamilyEvent, Member, PantryItem, Reminder, ShoppingItem,
+  Appliance, Chore, Family, FamilyEvent, Member, PantryItem, Purchase, Reminder, ShoppingItem,
 } from "../types";
+
+const rm = (n: number) => `RM${n.toFixed(2)}`;
+const expiry = (days: number) =>
+  days < 0 ? `sudah luput ${-days} hari lalu` : days === 0 ? "luput hari ini" : days === 1 ? "luput esok" : `luput dalam ${days} hari`;
 
 /**
  * Tuah's tools. The same list is used by both brains:
@@ -171,7 +175,7 @@ export const TOOLS: Record<string, ToolFn> = {
       .filter((p) => p.qty <= p.low_at || (p.expires_on && daysUntil(p.expires_on) <= 2))
       .map((p) => ({
         barang: p.name, ada: `${p.qty} ${p.unit}`,
-        sebab: p.qty <= p.low_at ? "stok rendah" : `luput dalam ${daysUntil(p.expires_on!)} hari`,
+        sebab: p.qty <= p.low_at ? "stok rendah" : expiry(daysUntil(p.expires_on!)),
       }));
   },
 
@@ -261,7 +265,48 @@ export const TOOLS: Record<string, ToolFn> = {
       bought.push(s.item);
     }
     if (!added.length && !bought.length) return { error: "Tiada barang dipilih." };
-    return { ok: true, stok: added, dibeli: bought };
+    // The receipt's total goes to "Belanja bulanan".
+    const p = (args.purchase ?? null) as Args | null;
+    const total = Math.round((Number(p?.total) || 0) * 100) / 100;
+    if (p && total > 0 && total < 100_000) {
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(str(p.date)) && daysUntil(str(p.date)) <= 0 && daysUntil(str(p.date)) > -60
+        ? str(p.date) : myDate();
+      await table<Purchase>("purchases").insert({
+        family_id: ctx.familyId, shop: str(p.shop).slice(0, 60) || "Kedai", total, items: items.length,
+        bought_on: date, member_id: ctx.speaker.id,
+      });
+    }
+    return { ok: true, stok: added, dibeli: bought, belanja: total > 0 ? rm(total) : undefined };
+  },
+
+  /** Spending from scanned receipts: this month (or months back), by shop, against last month. */
+  async get_spending(ctx, args) {
+    const back = Math.min(Math.max(Math.round(Number(args.months_back) || 0), 0), 11);
+    const rows = await table<Purchase>("purchases").list({ family_id: ctx.familyId }, "bought_on");
+    const month = (offset: number) => {
+      const [y, m] = myDate().split("-").map(Number);
+      const d = new Date(Date.UTC(y, m - 1 - offset, 1));
+      return d.toISOString().slice(0, 7);
+    };
+    const inMonth = (ym: string) => rows.filter((r) => r.bought_on.slice(0, 7) === ym);
+    const now = inMonth(month(back));
+    const before = inMonth(month(back + 1));
+    const sum = (rs: Purchase[]) => Math.round(rs.reduce((a, r) => a + Number(r.total), 0) * 100) / 100;
+    const shops = new Map<string, { total: number; count: number }>();
+    for (const r of now) {
+      const s = shops.get(r.shop) ?? { total: 0, count: 0 };
+      shops.set(r.shop, { total: s.total + Number(r.total), count: s.count + 1 });
+    }
+    const label = new Intl.DateTimeFormat("ms-MY", { month: "long", year: "numeric", timeZone: "UTC" })
+      .format(new Date(`${month(back)}-01T00:00:00Z`));
+    return {
+      bulan: label, jumlah: rm(sum(now)), bilangan_resit: now.length,
+      bulan_lepas: before.length ? rm(sum(before)) : "tiada rekod (belum ada resit bulan lepas)",
+      ikut_kedai: [...shops].sort((a, b) => b[1].total - a[1].total)
+        .map(([kedai, v]) => ({ kedai, jumlah: rm(v.total), resit: v.count })),
+      terkini: now.slice(-5).reverse().map((r) => ({ kedai: r.shop, tarikh: r.bought_on, jumlah: rm(Number(r.total)) })),
+      nilai: { total: sum(now), last: sum(before) },
+    };
   },
 
   async suggest_recipes(ctx, args) {
@@ -295,10 +340,13 @@ export const TOOLS: Record<string, ToolFn> = {
   async get_weather(ctx, args) {
     try {
       const [days, warn] = await Promise.all([forecast(ctx.family.district), warnings(ctx.family.state).catch(() => [])]);
-      const n = Math.min(Math.max(Number(args.days ?? 3) || 3, 1), 7);
+      // At least 3 days, each labelled, so "esok" is never answered from today's forecast.
+      const n = Math.min(Math.max(Number(args.days ?? 3) || 3, 3), 7);
+      const label = (date: string) => ["hari ini", "esok", "lusa"][daysUntil(date)] ?? "";
       return {
         kawasan: ctx.family.district,
         ramalan: days.slice(0, n).map((d) => ({
+          hari: label(d.date),
           tarikh: myLongDate(new Date(`${d.date}T12:00:00+08:00`)), pagi: d.morning, petang: d.afternoon,
           malam: d.night, ringkasan: d.summary, suhu: `${d.min}–${d.max}°C`,
         })),
@@ -432,6 +480,7 @@ export const TOOL_SPECS = [
   ["mark_bought", "Tandakan barang dalam senarai beli-belah sudah dibeli.", obj({ items: { type: "array", items: { type: "string" } } }, ["items"])],
   ["set_pantry_qty", "Kemas kini kuantiti barang dapur (atau tambah barang baru).", obj({ item: s("Nama barang"), qty: { type: "number" }, unit: s("Unit, contoh kg, biji, botol") }, ["item", "qty"])],
   ["suggest_recipes", "Cadangan resipi Malaysia berdasarkan barang dapur yang ada.", obj({ query: s("Nama masakan atau bahan, jika ada") })],
+  ["get_spending", "Perbelanjaan dapur dari resit yang diimbas: jumlah bulan ini, ikut kedai, berbanding bulan lepas.", obj({ months_back: { type: "integer", description: "0 = bulan ini, 1 = bulan lepas" } })],
   ["get_weather", "Ramalan cuaca MET Malaysia untuk kawasan keluarga dan amaran semasa.", obj({ days: { type: "integer", description: "Bilangan hari, 1 hingga 7" } })],
   ["get_prayer_times", "Waktu solat (JAKIM e-Solat) untuk zon keluarga. Hari ini secara lalai, dengan waktu seterusnya. Untuk esok guna days_from_today 1, lusa 2.", obj({
     days_from_today: { type: "integer", description: "0 = hari ini, 1 = esok, 2 = lusa, paling banyak 6" },

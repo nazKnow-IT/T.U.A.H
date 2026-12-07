@@ -4,7 +4,7 @@ import { speakerAllowed } from "../auth/pin";
 import { getFamily, getMembers } from "../family";
 import type { Message } from "../types";
 import { brainMode, type BrainMode } from "./config";
-import { ilmuBrain } from "./ilmu";
+import { DETAIL_RE, ilmuBrain } from "./ilmu";
 import { offlineBrain } from "./offline";
 import type { ToolContext } from "./tools";
 import { overDailyLimit } from "./usage";
@@ -12,7 +12,7 @@ import { overDailyLimit } from "./usage";
 const COMMAND_RE = /\b(dah|sudah|siap|selesai|tambah|masukkan|ingatkan|nak beli|kena beli|tinggal|duduk|pindah|lokasi|moved?|live in|living in)\b|^(tolong )?beli\b/;
 const ACTION_TOOLS = new Set(["mark_bought", "complete_chore", "add_to_shopping_list", "set_reminder", "set_location"]);
 
-export type TuahAnswer = { reply: string; tools: string[]; brain: BrainMode; fellBack?: boolean };
+export type TuahAnswer = { reply: string; tools: string[]; brain: BrainMode; fellBack?: boolean; detail?: boolean };
 
 export async function contextFor(memberId: string): Promise<ToolContext | null> {
   const family = await getFamily();
@@ -59,7 +59,8 @@ export async function askTuah(ctx: ToolContext, text: string): Promise<TuahAnswe
     // handled above
   } else if (useIlmu) {
     try {
-      answer = { ...(await ilmuBrain(ctx, text, history)), brain: "ilmu" };
+      const detail = !COMMAND_RE.test(text.toLowerCase()) && DETAIL_RE.test(text.toLowerCase());
+      answer = { ...(await ilmuBrain(ctx, text, history, detail)), brain: "ilmu" };
     } catch (e) {
       console.error("[tuah] ILMU failed, using offline brain", e);
       answer = { ...(await offlineBrain(ctx, text)), brain: "offline", fellBack: true };

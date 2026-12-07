@@ -26,12 +26,15 @@ usually Mak's:
 
 **TUAH**: one voice assistant for the whole family, in Malay. Press the orb and talk.
 
-- **Tuah (voice):** pick who is talking (Mak, Ayah, Kakak, Adik, Tok). Say
+- **Sign in:** each person has their own PIN, so nobody uses someone else's account.
+- **Taklimat pagi:** one tap and Tuah reads out the day: weather, prayer, your chores, events, what's running out.
+- **Tuah (voice):** the signed-in person talks or types. Questions get a detailed JARVIS-style answer. Say
   *"Dah siap sapu lantai"*, *"Tambah gula dalam senarai"*, *"Bila waktu maghrib?"* and Tuah does it.
 - **Rumah:** today at a glance: next prayer, weather, events, reminders.
 - **Tugasan:** chores with points and a family leaderboard, photo proof, chores that repeat.
 - **Dapur:** pantry stock with low/expiry flags, shared shopping list, recipe ideas from what is in stock.
-  Snap a shop receipt and ILMU reads it: the pantry goes up, bought items leave the list.
+  Snap a shop receipt and ILMU reads it: the pantry goes up, bought items leave the list, and the
+  total goes into this month's spending (by shop, against last month). 24 recipes with cooking videos.
 - **Cuaca:** official MET Malaysia forecast and warnings, JAKIM e-Solat prayer times (today and
   the week ahead), for the family's own district. Anyone can change the location, by screen or voice.
 - **Alat:** appliances with warranty and service due dates.
@@ -45,7 +48,9 @@ usually Mak's:
 | Info in many apps | One screen + one voice for prayer, weather, events, reminders |
 | Appliance upkeep | Service and warranty reminders |
 | Assistants don't speak Malay | Built in Malay first, Malaysian data (JAKIM, MET Malaysia) |
-| Kids changing things | Parent PIN: only parents can add chores and change family data |
+| Kids using each other's account | A PIN for every member, checked by the server on every request |
+| Kids changing things | Only parents can add chores and reset PINs |
+| Where the money goes | Receipt totals become monthly spending, by shop |
 
 ## How it works (tech)
 

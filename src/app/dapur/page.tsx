@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFamily } from "@/components/FamilyProvider";
 import { Card, Empty, Pill, Screen, Toast, nameOf, useBoard } from "@/components/ui";
 import { shrink } from "@/lib/client/image";
@@ -13,6 +13,7 @@ export default function DapurPage() {
   const [item, setItem] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [allRecipes, setAllRecipes] = useState(false);
+  const [spent, setSpent] = useState(0); // bumps the spending card after a receipt is saved
 
   const recipes = useMemo(
     () => suggest((board?.pantry ?? []).filter((p) => p.qty > 0).map((p) => p.name)).slice(0, allRecipes ? undefined : 4),
@@ -58,12 +59,15 @@ export default function DapurPage() {
 
       <ReceiptScan
         onError={setError}
-        onSave={async (items, bought) => {
-          const r = await run("restock", { items, bought }, (o) =>
-            `Stok dikemas kini: ${(o.stok as string[]).length} barang${(o.dibeli as string[]).length ? `, ${(o.dibeli as string[]).length} keluar dari senarai` : ""}.`);
+        onSave={async (items, bought, purchase) => {
+          const r = await run("restock", { items, bought, purchase }, (o) =>
+            `Stok dikemas kini: ${(o.stok as string[]).length} barang${(o.dibeli as string[]).length ? `, ${(o.dibeli as string[]).length} keluar dari senarai` : ""}${o.belanja ? `, ${o.belanja} direkod` : ""}.`);
+          if (r?.ok) setSpent((n) => n + 1);
           return Boolean(r?.ok);
         }}
       />
+
+      <Spending version={spent} />
 
       <Card title="Stok dapur" className="mt-3">
         {!board ? <Empty>Memuat...</Empty> : Object.entries(PLACES).map(([key, label]) => {
@@ -157,13 +161,18 @@ type ScanItem = {
  * then the pantry goes up and bought items leave the shopping list.
  */
 function ReceiptScan({ onSave, onError }: {
-  onSave: (items: { pantry_id?: string; name: string; add: number }[], bought: string[]) => Promise<boolean>;
+  onSave: (
+    items: { pantry_id?: string; name: string; add: number }[], bought: string[],
+    purchase: { shop: string; total: number; date: string },
+  ) => Promise<boolean>;
   onError: (msg: string) => void;
 }) {
   const { speaker, api } = useFamily();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [shop, setShop] = useState("");
+  const [total, setTotal] = useState("");
+  const [date, setDate] = useState("");
   const [items, setItems] = useState<(ScanItem & { keep: boolean })[] | null>(null);
 
   async function scan(file: File | undefined) {
@@ -173,11 +182,13 @@ function ReceiptScan({ onSave, onError }: {
     const form = new FormData();
     form.append("memberId", speaker.id);
     form.append("photo", await shrink(file, 1600, 0.85), "resit.jpg");
-    const r = await api<{ shop?: string; items?: ScanItem[]; error?: string }>("/api/dapur/receipt", { method: "POST", body: form });
+    const r = await api<{ shop?: string; total?: number; date?: string; items?: ScanItem[]; error?: string }>("/api/dapur/receipt", { method: "POST", body: form });
     setBusy(false);
     if (fileRef.current) fileRef.current.value = "";
     if (r.ok && r.data.items) {
       setShop(r.data.shop ?? "");
+      setTotal(r.data.total ? r.data.total.toFixed(2) : "");
+      setDate(r.data.date ?? "");
       setItems(r.data.items.map((i) => ({ ...i, keep: true })));
     } else if (r.status !== 401) onError(r.data.error ?? "Imbasan resit gagal.");
   }
@@ -189,6 +200,7 @@ function ReceiptScan({ onSave, onError }: {
     const ok = await onSave(
       kept.map((i) => ({ pantry_id: i.pantry?.id, name: i.name, add: i.qty })),
       kept.flatMap((i) => (i.shopping ? [i.shopping.id] : [])),
+      { shop, total: Number(total) || 0, date },
     );
     setBusy(false);
     if (ok) setItems(null);
@@ -208,7 +220,16 @@ function ReceiptScan({ onSave, onError }: {
       {!items && <p className="text-sm text-tx3">Ambil gambar resit kedai. ILMU baca barang, stok dapur naik, senarai beli-belah dikemas kini.</p>}
       {items && (
         <>
-          {shop && <p className="mb-2 text-sm text-tx2">{shop}</p>}
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <p className="min-w-0 truncate text-sm text-tx2">{shop || "Kedai"}</p>
+            <label className="flex shrink-0 items-center gap-1 font-mono text-sm">
+              <span className="text-tx3">Jumlah RM</span>
+              <input
+                type="number" inputMode="decimal" min={0} step="0.01" value={total} onChange={(e) => setTotal(e.target.value)}
+                className="w-20 rounded-full border border-edge bg-white/5 px-2 py-1 text-center outline-none focus:border-gold"
+              />
+            </label>
+          </div>
           <ul className="divide-y divide-edge">
             {items.map((it, i) => (
               <li key={i} className="flex items-center gap-3 py-2">
@@ -245,6 +266,71 @@ function ReceiptScan({ onSave, onError }: {
       )}
       <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden"
         onChange={(e) => scan(e.target.files?.[0])} />
+    </Card>
+  );
+}
+
+type SpendingData = {
+  bulan: string; jumlah: string; bilangan_resit: number; bulan_lepas: string;
+  ikut_kedai: { kedai: string; jumlah: string; resit: number }[];
+  terkini: { kedai: string; tarikh: string; jumlah: string }[];
+  nilai: { total: number; last: number };
+};
+
+/** Belanja bulanan: totals from scanned receipts, by shop, against last month. */
+function Spending({ version }: { version: number }) {
+  const { speaker, api } = useFamily();
+  const [data, setData] = useState<SpendingData | null>(null);
+
+  useEffect(() => {
+    if (!speaker) return;
+    let alive = true;
+    api<SpendingData>("/api/tool", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ memberId: speaker.id, tool: "get_spending", args: {} }),
+    }).then((r) => { if (alive && r.ok) setData(r.data); });
+    return () => { alive = false; };
+  }, [speaker, api, version]);
+
+  const { total = 0, last = 0 } = data?.nilai ?? {};
+  const diff = last > 0 ? Math.round(((total - last) / last) * 100) : null;
+  const top = data?.ikut_kedai[0];
+
+  return (
+    <Card title="Belanja bulan ini" className="mt-3" action={data && <span className="text-xs text-tx3">{data.bulan}</span>}>
+      {!data ? <Empty>Memuat...</Empty> : data.bilangan_resit === 0 ? (
+        <p className="text-sm text-tx3">Belum ada resit bulan ini. Imbas resit kedai dan jumlahnya direkod di sini.</p>
+      ) : (
+        <>
+          <div className="flex items-end justify-between gap-3">
+            <p className="font-display text-3xl font-extrabold text-gold">{data.jumlah}</p>
+            <p className="text-right text-xs text-tx3">
+              {data.bilangan_resit} resit
+              {diff !== null && (
+                <span className={`block font-semibold ${diff > 0 ? "text-warn" : "text-ok"}`}>
+                  {diff > 0 ? "▲" : "▼"} {Math.abs(diff)}% berbanding bulan lepas
+                </span>
+              )}
+            </p>
+          </div>
+          {top && total > 0 && (
+            <ul className="mt-3 flex flex-col gap-2">
+              {data.ikut_kedai.slice(0, 4).map((s) => {
+                const v = Number(s.jumlah.replace(/[^\d.]/g, ""));
+                return (
+                  <li key={s.kedai} className="text-sm">
+                    <div className="flex justify-between gap-2"><span className="truncate">{s.kedai}</span><span className="font-mono text-tx2">{s.jumlah}</span></div>
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/5">
+                      <div className="h-full rounded-full bg-gradient-to-r from-holo to-gold" style={{ width: `${Math.max(4, (v / total) * 100)}%` }} />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <p className="mt-3 text-xs text-tx3">Tanya Tuah: &quot;Berapa belanja dapur bulan ni?&quot;</p>
+        </>
+      )}
     </Card>
   );
 }

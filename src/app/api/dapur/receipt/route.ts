@@ -57,7 +57,7 @@ export async function POST(req: Request) {
         shopping: s ? { id: s.id, item: s.item } : null,
       };
     });
-    return NextResponse.json({ shop: read.shop, items });
+    return NextResponse.json({ shop: read.shop, total: read.total, date: read.date, items });
   } catch (e) {
     console.error("[receipt]", e);
     return NextResponse.json({ error: "Imbasan resit gagal. Cuba lagi." }, { status: 502 });

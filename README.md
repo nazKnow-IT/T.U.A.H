@@ -20,15 +20,22 @@ Built for **ILMUcode: Jom Bina** (1–7 Dec 2026).
 
 ## What it does
 
-- **Tuah (voice):** one orb for the whole family. Pick who is talking (Mak, Ayah, Kakak,
-  Adik, Tok); the orb takes that person's colour. Talk or type, in Malay or English.
+- **Sign in:** a short animated intro, then *"Siapa anda?"*: each person picks their name and
+  types their own PIN, so Adik cannot use Kakak's account.
+- **Tuah (voice):** one orb for the whole family, in the signed-in person's colour. Talk or
+  type, in Malay or English. Questions get a fuller, JARVIS-style answer (main answer, the
+  details, a next step) shown as a readout card with the data sources; commands stay short.
+- **Taklimat pagi:** one tap (or *"Selamat pagi Tuah"*): weather, next prayer, your chores,
+  today's events and what is running out, spoken in under a minute, from the family's real data.
 - **Rumah:** today at a glance: next prayer, weather, events, reminders, what needs attention.
 - **Tugasan:** chores with points and a leaderboard. Photo proof for chores that need it.
   Daily and weekly chores come back by themselves. Parents add chores.
 - **Dapur:** pantry with low-stock and expiry flags, a shared shopping list, and recipe
-  ideas from what is in stock (10 Malaysian dishes built in). **Imbas resit:** photograph a
+  ideas from what is in stock (24 Malaysian dishes built in, each with a link to cooking videos). **Imbas resit:** photograph a
   shop receipt, ILMU Vision reads the items, the family checks the list, the pantry goes up
-  and bought items leave the shopping list.
+  and bought items leave the shopping list. **Belanja bulan ini:** the receipt total is
+  recorded; Dapur shows this month's spending by shop against last month, and Tuah answers
+  *"Berapa belanja dapur bulan ni?"*
 - **Cuaca:** MET Malaysia 7-day forecast and warnings for the family's state
   (api.data.gov.my), plus prayer times for today and the week ahead (JAKIM e-Solat).
 - **Lokasi:** anyone in the family can set where they live, on the Cuaca screen or by voice
@@ -36,8 +43,8 @@ Built for **ILMUcode: Jom Bina** (1–7 Dec 2026).
   and common towns (Shah Alam, Bangi, Georgetown...) are understood.
 - **Alat:** appliances with warranty end and next service date.
 
-Tuah has 26 tools (add chore, complete chore, add to shopping list, mark bought, set pantry
-quantity, weather, prayer times, recipes, set reminder, add event, set location, and more). The same tools
+Tuah has 27 tools (add chore, complete chore, add to shopping list, mark bought, set pantry
+quantity, spending, weather, prayer times, recipes, set reminder, add event, set location, and more). The same tools
 are used by voice, by text and by the buttons on each screen.
 
 ## Two brains, one app
@@ -59,9 +66,12 @@ shown on `/api/status`.
 
 ## Privacy and safety
 
-- **Parent PIN.** Parents' voices can add chores and change family data, so a parent
-  needs a PIN (4–6 digits, scrypt-hashed) on each device. Five wrong tries lock it for a
-  minute. The unlock is a signed, httpOnly cookie that lasts 30 days.
+- **A PIN for everyone.** Each family member signs in with their own PIN (4–6 digits,
+  scrypt-hashed, chosen the first time). The server checks the signed-in person on every
+  request, so changing the member id in a request does not work. Five wrong tries lock it
+  for a minute. The session is a signed, httpOnly cookie: 30 days with "Ingat saya", or
+  until the browser closes and after 10 idle minutes on a shared tablet. Parents can reset
+  a forgotten PIN; only parents can add chores.
 - **Server-only data.** The browser never talks to the database. Supabase row level
   security is on with no policies, and the public key is denied access to the `tuah` schema.
 - **Photos are not stored.** A chore photo is checked and then dropped; only a short note is kept.
@@ -105,7 +115,7 @@ Settings → API → Exposed schemas and set `SUPABASE_SCHEMA=tuah`.
 src/app/            screens (/, /rumah, /tugasan, /dapur, /cuaca, /alat) and API routes
 src/lib/ai/         brain switch, offline brain, ILMU client, tools, usage log
 src/lib/live.ts     MET Malaysia weather and JAKIM prayer times
-src/lib/auth/pin.ts parent PIN
+src/lib/auth/pin.ts family sign-in (PIN per member)
 supabase/schema.sql database
 docs/PHASES.md      build plan and progress
 docs/DEMO.md        2-minute demo script

@@ -189,6 +189,18 @@ export async function offlineBrain(ctx: ToolContext, raw: string): Promise<Reply
     };
   }
 
+  // Spending from receipts
+  if (/\b(belanja|perbelanjaan|spend|spending)\b/.test(t)) {
+    const { tool, out } = await call("get_spending");
+    const o = out as { bulan: string; jumlah: string; bilangan_resit: number; bulan_lepas: string };
+    return {
+      reply: o.bilangan_resit
+        ? `Belanja dapur ${o.bulan}: ${o.jumlah} dari ${o.bilangan_resit} resit. Bulan lepas: ${o.bulan_lepas}.`
+        : "Belum ada resit bulan ini. Imbas resit di skrin Dapur.",
+      tools: [tool],
+    };
+  }
+
   // Pantry
   if (/\b(dapur|peti|stok|habis|luput|ada lagi)\b/.test(t)) {
     const { tool, out } = await call("get_low_stock");
@@ -228,7 +240,7 @@ export async function offlineBrain(ctx: ToolContext, raw: string): Promise<Reply
   }
 
   // Today summary
-  if (/\b(hari ini|harini|ringkasan|apa cerita|apa berita|briefing)\b/.test(t)) {
+  if (/\b(hari ini|harini|ringkasan|apa cerita|apa berita|briefing|taklimat|selamat pagi)\b/.test(t)) {
     const { tool, out } = await call("get_today_summary");
     const o = out as {
       tugasan: unknown[]; acara: { tajuk: string }[]; stok_rendah: unknown[]; alat: unknown[];
