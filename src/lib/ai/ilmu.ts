@@ -393,3 +393,65 @@ export async function ilmuNewsBrief(topic: string, headlines: { tajuk: string; s
     tonton: arr(o.tonton).map((b) => txt(b, 60)).filter(Boolean).slice(0, 3),
   };
 }
+
+// ---------- Recipe and knowledge walls ----------
+export type WallTopic = { jenis: "resipi" | "ilmu"; topik: string; wiki_ms: string; wiki_en: string };
+
+/** What the question is about: a dish, or a thing to explain, with Wikipedia page names. */
+export async function ilmuWallTopic(question: string): Promise<WallTopic> {
+  const o = await ilmuJson([
+    "Tentukan topik soalan ini. Balas JSON sahaja:",
+    '{"jenis": "resipi atau ilmu", "topik": "nama masakan atau benda, 1 hingga 4 perkataan", "wiki_ms": "tajuk rencana Wikipedia Bahasa Melayu", "wiki_en": "English Wikipedia article title"}',
+    'jenis "resipi" jika tentang memasak atau masakan, selain itu "ilmu". Contoh: "apa itu paracetamol" -> {"jenis":"ilmu","topik":"Paracetamol","wiki_ms":"Parasetamol","wiki_en":"Paracetamol"}.',
+  ].join("\n"), question, 120);
+  const s = (v: unknown) => String(v ?? "").replace(/["]/g, "").trim().slice(0, 60);
+  return { jenis: o.jenis === "resipi" ? "resipi" : "ilmu", topik: s(o.topik), wiki_ms: s(o.wiki_ms), wiki_en: s(o.wiki_en) };
+}
+
+export type KnowledgeBrief = {
+  ringkasan: string; fakta: string[]; angka: { nilai: string; maksud: string }[];
+  amaran: string; berkaitan: string[]; tonton: string[];
+};
+
+/** The panels of a knowledge wall, from the Wikipedia summary and well-known facts. */
+export async function ilmuKnowledgeBrief(question: string, topic: string, wiki: string): Promise<KnowledgeBrief> {
+  const o = await ilmuJson([
+    "Kamu JARVIS untuk keluarga Malaysia. Terangkan topik ini dengan jelas untuk keluarga. Balas JSON sahaja:",
+    '{"ringkasan": "penerangan 80 hingga 120 patah perkataan yang menjawab soalan", "fakta": ["5 fakta penting, setiap satu satu ayat pendek"], "angka": [{"nilai": "nombor penting", "maksud": "apa nombor itu"}], "amaran": "nasihat keselamatan jika topik tentang kesihatan, ubat, makanan atau bahaya, selain itu kosong", "berkaitan": ["4 topik berkaitan, 1 hingga 3 perkataan"], "tonton": ["3 frasa carian video YouTube"]}',
+    "Guna RUJUKAN WIKIPEDIA jika ada, dan fakta umum yang pasti sahaja. Jangan reka nombor. angka paling banyak 4, boleh kosong.",
+    "Untuk ubat: jangan beri dos untuk orang tertentu; suruh baca label atau tanya ahli farmasi atau doktor.",
+    "Bahasa Melayu biasa, tiada markdown.",
+  ].join("\n"), `SOALAN: ${question}\nTOPIK: ${topic}\nRUJUKAN WIKIPEDIA: ${wiki || "(tiada)"}`, 900);
+  const arr = (v: unknown) => (Array.isArray(v) ? v : []);
+  const txt = (v: unknown, n: number) => String(v ?? "").replace(/\*+/g, "").trim().slice(0, n);
+  return {
+    ringkasan: txt(o.ringkasan, 1000),
+    fakta: arr(o.fakta).map((f) => txt(f, 200)).filter(Boolean).slice(0, 5),
+    angka: arr(o.angka).map((a) => ({ nilai: txt(a?.nilai, 24), maksud: txt(a?.maksud, 80) })).filter((a) => a.nilai && /\d/.test(a.nilai)).slice(0, 4),
+    amaran: ((t) => (t.length < 450 ? t : t.slice(0, t.lastIndexOf(".", 450) + 1) || t.slice(0, 450)))(txt(o.amaran, 2000)),
+    berkaitan: arr(o.berkaitan).map((b) => txt(b, 40)).filter(Boolean).slice(0, 4),
+    tonton: arr(o.tonton).map((b) => txt(b, 60)).filter(Boolean).slice(0, 3),
+  };
+}
+
+export type RecipeBrief = { tentang: string; tip: string[]; bahan: string[]; langkah: string[]; minit: number };
+
+/** About a dish and tips; for a dish not in Tuah's own list, also its ingredients and steps. */
+export async function ilmuRecipeBrief(dish: string, known: boolean): Promise<RecipeBrief> {
+  const o = await ilmuJson([
+    "Kamu tukang masak rumah Malaysia. Balas JSON sahaja:",
+    known
+      ? '{"tentang": "2 ayat tentang masakan ini dan asal-usulnya", "tip": ["3 tip memasak pendek"]}'
+      : '{"tentang": "2 ayat tentang masakan ini", "tip": ["3 tip memasak pendek"], "bahan": ["bahan utama, nama ringkas Bahasa Melayu, contoh ayam, bawang merah, kicap manis"], "langkah": ["4 hingga 6 langkah pendek"], "minit": 30}',
+    "Bahasa Melayu biasa, tiada markdown.",
+  ].join("\n"), `MASAKAN: ${dish}`, known ? 300 : 700);
+  const arr = (v: unknown) => (Array.isArray(v) ? v : []);
+  const txt = (v: unknown, n: number) => String(v ?? "").replace(/\*+/g, "").trim().slice(0, n);
+  return {
+    tentang: txt(o.tentang, 400),
+    tip: arr(o.tip).map((t) => txt(t, 160)).filter(Boolean).slice(0, 3),
+    bahan: arr(o.bahan).map((b) => txt(b, 40).toLowerCase()).filter(Boolean).slice(0, 12),
+    langkah: arr(o.langkah).map((l) => txt(l, 200)).filter(Boolean).slice(0, 6),
+    minit: Math.min(240, Math.max(5, Math.round(Number(o.minit) || 30))),
+  };
+}

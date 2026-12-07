@@ -202,7 +202,7 @@ export function NewsWall({ topic: first, onClose }: { topic: string | null; onCl
   );
 }
 
-function Panel({ n, label, className = "", loading, children }: { n: number; label: string; className?: string; loading: boolean; children: ReactNode }) {
+export function Panel({ n, label, className = "", loading, children }: { n: number; label: string; className?: string; loading: boolean; children: ReactNode }) {
   return (
     <section className={`panel-in relative overflow-hidden rounded-2xl border border-holo/25 bg-holo/[0.04] p-4 ${className}`} style={{ animationDelay: `${n * 110}ms` }}>
       <p className="mb-2 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.25em] text-holo">
@@ -219,11 +219,11 @@ function Panel({ n, label, className = "", loading, children }: { n: number; lab
   );
 }
 
-const Big = ({ value, label }: { value: number; label: string }) => (
+export const Big = ({ value, label }: { value: number; label: string }) => (
   <div>
     <p className="font-mono text-3xl font-semibold tabular-nums text-tx">{value}</p>
     <p className="text-xs text-tx3">{label}</p>
   </div>
 );
 
-const Empty = ({ children }: { children: ReactNode }) => <p className="text-sm text-tx3">{children}</p>;
+export const Empty = ({ children }: { children: ReactNode }) => <p className="text-sm text-tx3">{children}</p>;

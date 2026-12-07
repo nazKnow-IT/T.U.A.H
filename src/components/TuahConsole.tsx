@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useFamily } from "./FamilyProvider";
+import { InfoWall, type WallRequest } from "./InfoWall";
 import { NewsWall } from "./NewsWall";
 import { Orb, type OrbState } from "./Orb";
 import { SpeakerPicker } from "./ui";
@@ -15,6 +16,8 @@ type Status = { brain: "ilmu" | "offline"; speech: "ilmu" | "browser"; store: st
 type Turn = {
   id: number; who: "user" | "tuah"; text: string; name: string; color: string; tools?: string[]; note?: string; detail?: boolean;
   image?: string;
+  /** The JARVIS wall this answer opens (recipe or general question). */
+  wall?: WallRequest;
   /** ISO time, used for the day headings in the saved conversation. */
   at?: string;
 };
@@ -73,6 +76,7 @@ export function TuahConsole() {
   const [loadedFor, setLoadedFor] = useState<string | null>(null); // whose saved conversation is on screen
   const [confirmClear, setConfirmClear] = useState(false);
   const [newsOpen, setNewsOpen] = useState(false);
+  const [info, setInfo] = useState<WallRequest | null>(null);
   const skipScroll = useRef(false);
   const [input, setInput] = useState("");
   const [photo, setPhoto] = useState<string | null>(null); // data URL waiting to be sent
@@ -140,12 +144,14 @@ export function TuahConsole() {
         body: JSON.stringify({ memberId: speaker.id, text: q, image: img ?? undefined }),
       });
       if (!ok) throw new Error(data.error || "Ralat");
+      const wall = img ? undefined : wallFor(q, data.tools ?? [], Boolean(data.detail));
       setTurns((t) => [...t, {
-        id: ++idRef.current, who: "tuah", text: data.reply, name: "Tuah", color, tools: data.tools, detail: data.detail, at: new Date().toISOString(),
+        id: ++idRef.current, who: "tuah", text: data.reply, name: "Tuah", color, tools: data.tools, detail: data.detail, at: new Date().toISOString(), wall,
         note: data.fellBack ? "ILMU tidak dapat dihubungi, guna otak luar talian" : undefined,
       }]);
       if (data.tools?.length) reloadMembers();
       if (data.tools?.includes("get_news")) setNewsOpen(true);
+      else if (wall) setInfo(wall);
       if (voiceOn) {
         setOrb("speak");
         await speak(data.reply, ilmu, speaker.id);
@@ -214,6 +220,7 @@ export function TuahConsole() {
   return (
     <main className="songket mx-auto flex min-h-screen max-w-3xl flex-col px-4 pb-24 pt-4 sm:px-6">
       {newsOpen && <NewsWall topic={null} onClose={() => setNewsOpen(false)} />}
+      {info && <InfoWall key={`${info.kind}:${info.q}`} request={info} onClose={() => setInfo(null)} />}
       <header className="flex items-center justify-between gap-3">
         <div className="flex items-baseline gap-2">
           <h1 className="text-2xl font-extrabold tracking-tight">TUAH</h1>
@@ -333,6 +340,11 @@ export function TuahConsole() {
                 ▦ Buka paparan berita
               </button>
             )}
+            {t.who === "tuah" && t.wall && (
+              <button onClick={() => setInfo(t.wall!)} className="-mt-1 self-start rounded-full border border-holo/40 px-3 py-1.5 font-mono text-xs text-holo hover:bg-holo/10">
+                ▦ Buka paparan {t.wall.kind === "recipe" ? "resipi" : "maklumat"}
+              </button>
+            )}
           </Fragment>
         ))}
         <div ref={endRef} />
@@ -392,6 +404,17 @@ export function TuahConsole() {
       </form>
     </main>
   );
+}
+
+const RECIPE_RE = /\b(resipi|masak|memasak|masakan|cara buat|recipe|cook)\b/i;
+const SMALL_TALK_RE = /^(hai|hi|helo|hello|assalamualaikum|salam|terima kasih|thanks|apa khabar|tq|ok)\b/i;
+
+/** Which JARVIS wall an answer opens: a recipe, a general question, or none (family data, chit-chat). */
+function wallFor(q: string, tools: string[], detail: boolean): WallRequest | undefined {
+  if (tools.includes("get_news")) return undefined;
+  if (tools.includes("suggest_recipes") || (RECIPE_RE.test(q) && !tools.some((t) => t !== "suggest_recipes"))) return { kind: "recipe", q };
+  if (detail && !tools.length && !SMALL_TALK_RE.test(q.trim()) && q.trim().split(/\s+/).length >= 2) return { kind: "knowledge", q };
+  return undefined;
 }
 
 /** JARVIS-style answer: the main answer large, the details as readout lines, then the sources. */

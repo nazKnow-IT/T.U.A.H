@@ -204,3 +204,46 @@ export function searchNews(query: string): Promise<Headline[]> {
     return parseFeed(await res.text(), "").slice(0, 60);
   });
 }
+
+// ---------- Wikipedia (general knowledge) ----------
+export type WikiPage = { title: string; extract: string; image: string | null; url: string; lang: "ms" | "en" };
+const WIKI_HEADERS = { "User-Agent": "TUAH-family-assistant/1.0", Accept: "application/json" };
+
+async function wikiSummary(lang: "ms" | "en", title: string): Promise<WikiPage | null> {
+  if (!title) return null;
+  const res = await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, "_"))}`, {
+    signal: AbortSignal.timeout(8_000), headers: WIKI_HEADERS,
+  });
+  if (!res.ok) return null;
+  const j = await res.json();
+  if (j.type === "disambiguation" || !j.extract) return null;
+  return {
+    title: j.title, extract: String(j.extract).slice(0, 1500), image: j.thumbnail?.source ?? null,
+    url: j.content_urls?.desktop?.page ?? `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(title)}`, lang,
+  };
+}
+
+async function wikiSearch(lang: "ms" | "en", q: string): Promise<string> {
+  const res = await fetch(`https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&srlimit=1&format=json`, {
+    signal: AbortSignal.timeout(8_000), headers: WIKI_HEADERS,
+  });
+  if (!res.ok) return "";
+  return (await res.json()).query?.search?.[0]?.title ?? "";
+}
+
+/** The best Wikipedia page: the exact Malay title, then the exact English one, then a search. Cached a day. */
+export function wikiFind(msTitle: string, enTitle: string, query: string): Promise<WikiPage | null> {
+  return cached(`wiki:${msTitle}|${enTitle}|${query}`.toLowerCase(), 24 * 3600_000, async () => {
+    const tries: (() => Promise<WikiPage | null>)[] = [
+      () => wikiSummary("ms", msTitle),
+      () => wikiSummary("en", enTitle),
+      async () => wikiSummary("en", await wikiSearch("en", enTitle || query)),
+      async () => wikiSummary("ms", await wikiSearch("ms", msTitle || query)),
+    ];
+    for (const t of tries) {
+      const page = await t().catch(() => null);
+      if (page) return page;
+    }
+    return null;
+  });
+}
