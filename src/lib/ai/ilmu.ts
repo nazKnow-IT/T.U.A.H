@@ -338,3 +338,58 @@ export async function ilmuSeeImage(ctx: ToolContext, text: string, imageDataUrl:
   });
   return short(plain(String(data.choices?.[0]?.message?.content ?? "")), 1000);
 }
+
+// ---------- News wall ----------
+async function ilmuJson(system: string, user: string, maxTokens: number): Promise<Record<string, unknown>> {
+  const res = await ilmuFetch("/chat/completions", {
+    method: "POST",
+    headers: { ...headers(), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: ILMU.chatModel, temperature: 0.1, max_tokens: maxTokens,
+      messages: [{ role: "system", content: system }, { role: "user", content: user }],
+    }),
+  }, 40_000);
+  const data = await res.json();
+  await recordUsage({
+    kind: "chat", model: ILMU.chatModel,
+    prompt_tokens: data.usage?.prompt_tokens ?? 0, completion_tokens: data.usage?.completion_tokens ?? 0,
+  });
+  const raw = String(data.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "");
+  try { return JSON.parse(raw.match(/\{[\s\S]*\}/)?.[0] ?? "{}"); } catch { return {}; }
+}
+
+/** Two to four search words for a headline's topic, e.g. "SPM bocor". */
+export async function ilmuNewsQuery(headline: string): Promise<string> {
+  const o = await ilmuJson(
+    'Beri kata kunci carian berita untuk topik tajuk ini. Balas JSON sahaja: {"carian": "2 atau 3 perkataan"}. Topik umum, bukan butiran, tanpa nama orang. Guna perkataan dari tajuk, contoh "SPM bocor" atau "banjir Kelantan".',
+    headline, 60,
+  );
+  return String(o.carian ?? "").replace(/["']/g, "").trim().slice(0, 60);
+}
+
+export type NewsBrief = {
+  ringkasan: string; angka: { nilai: string; maksud: string }[];
+  kenyataan: { siapa: string; kata: string }[]; berkaitan: string[]; tonton: string[];
+};
+
+/** The panels of the news wall, written only from the given headlines. */
+export async function ilmuNewsBrief(topic: string, headlines: { tajuk: string; sumber: string }[]): Promise<NewsBrief> {
+  const o = await ilmuJson([
+    "Kamu penganalisis berita untuk keluarga Malaysia. Kamu hanya diberi tajuk berita tentang satu topik.",
+    "Balas JSON sahaja, tiada teks lain:",
+    '{"ringkasan": "ulasan penuh 90 hingga 140 patah perkataan: apa berlaku, siapa terlibat, kenapa penting, apa seterusnya", "angka": [{"nilai": "nombor atau jumlah yang ditulis dalam tajuk", "maksud": "apa nombor itu, pendek"}], "kenyataan": [{"siapa": "orang atau pihak", "kata": "apa mereka kata atau buat, pendek"}], "berkaitan": ["topik lain yang berkaitan, 2 hingga 4 perkataan"], "tonton": ["frasa carian video YouTube"]}',
+    "Peraturan: guna fakta dalam tajuk sahaja, jangan reka. angka hanya nombor yang memang ada dalam tajuk (paling banyak 4, boleh kosong).",
+    "kenyataan: reaksi dan kenyataan pihak yang disebut dalam tajuk (paling banyak 4). berkaitan: 4 topik. tonton: 3 frasa.",
+    "ringkasan ialah ulasan berita itu sahaja: jangan sebut angka, kenyataan, topik berkaitan atau video di dalamnya.",
+    "Tulis dalam Bahasa Melayu biasa, tiada markdown.",
+  ].join("\n"), `TOPIK: ${topic}\nTAJUK:\n${headlines.slice(0, 30).map((h) => `- ${h.tajuk} (${h.sumber})`).join("\n")}`, 900);
+  const arr = (v: unknown) => (Array.isArray(v) ? v : []);
+  const txt = (v: unknown, n: number) => String(v ?? "").replace(/\*+/g, "").trim().slice(0, n);
+  return {
+    ringkasan: txt(o.ringkasan, 1200),
+    angka: arr(o.angka).map((a) => ({ nilai: txt(a?.nilai, 30), maksud: txt(a?.maksud, 80) })).filter((a) => a.nilai && /\d/.test(a.nilai)).slice(0, 4),
+    kenyataan: arr(o.kenyataan).map((k) => ({ siapa: txt(k?.siapa, 50), kata: txt(k?.kata, 160) })).filter((k) => k.siapa && k.kata).slice(0, 4),
+    berkaitan: arr(o.berkaitan).map((b) => txt(b, 40)).filter(Boolean).slice(0, 4),
+    tonton: arr(o.tonton).map((b) => txt(b, 60)).filter(Boolean).slice(0, 3),
+  };
+}

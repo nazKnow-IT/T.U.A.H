@@ -28,6 +28,11 @@ Built for **ILMUcode: Jom Bina** (1–7 Dec 2026).
 - **Berita hari ini:** *"Apa berita utama hari ini?"*: Tuah reads today's top Malaysian
   headlines (Google News Malaysia in Malay, Berita Harian as backup) and names the main story
   and its paper. The morning briefing ends with the top headline.
+- **Paparan berita (JARVIS news wall):** after a news answer, the story opens as six panels:
+  a full review, coverage statistics (articles per paper, the last 7 days), numbers in the
+  news, who said what, related topics (tap one to open its own wall) and what to read and
+  watch. The statistics are counted from real articles; ILMU writes the text panels from those
+  headlines only, and numbers not found in a headline are dropped.
 - **Chat history:** each person's conversation with Tuah is kept and shown again next time,
   under *Hari ini* / *Semalam* headings. Only that person sees it, and they can clear it.
 - **Send Tuah a photo:** tap the camera in the ask box (*"Apa ni? Boleh masak apa?"*). ILMU

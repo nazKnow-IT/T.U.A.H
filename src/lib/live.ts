@@ -142,7 +142,7 @@ export function nextPrayer(day: PrayerDay, now = new Date()) {
 }
 
 // ---------- News ----------
-export type Headline = { title: string; source: string; at: string };
+export type Headline = { title: string; source: string; at: string; link: string };
 
 const NEWS_FEEDS = [
   // Google News Malaysia in Malay: the top stories, ranked, from many papers.
@@ -166,7 +166,8 @@ function parseFeed(xml: string, fallbackSource: string): Headline[] {
     // Google News titles end in " - Paper name".
     const dash = title.lastIndexOf(" - ");
     if (!fallbackSource && dash > 0) { source ||= title.slice(dash + 3); title = title.slice(0, dash); }
-    return { title, source, at: tag("pubDate") };
+    const link = tag("link");
+    return { title, source, at: tag("pubDate"), link: /^https?:\/\//.test(link) ? link : "" };
   }).filter((h) => h.title);
 }
 
@@ -187,5 +188,19 @@ export function headlines(): Promise<Headline[]> {
       }
     }
     throw new Error("no news feed reachable");
+  });
+}
+
+/** Every recent article on one topic (Google News Malaysia search), cached 30 minutes. */
+export function searchNews(query: string): Promise<Headline[]> {
+  const q = query.trim().slice(0, 80);
+  return cached(`news:${q.toLowerCase()}`, 30 * 60_000, async () => {
+    const url = `https://news.google.com/rss/search?q=${encodeURIComponent(`${q} when:7d`)}&hl=ms&gl=MY&ceid=MY:ms`;
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(10_000),
+      headers: { Accept: "application/rss+xml, application/xml", "User-Agent": "Mozilla/5.0 (TUAH family assistant)" },
+    });
+    if (!res.ok) throw new Error(`news search ${res.status}`);
+    return parseFeed(await res.text(), "").slice(0, 60);
   });
 }

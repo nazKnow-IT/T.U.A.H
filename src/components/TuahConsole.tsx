@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useFamily } from "./FamilyProvider";
+import { NewsWall } from "./NewsWall";
 import { Orb, type OrbState } from "./Orb";
 import { SpeakerPicker } from "./ui";
 import { shrink } from "@/lib/client/image";
@@ -71,6 +72,7 @@ export function TuahConsole() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [loadedFor, setLoadedFor] = useState<string | null>(null); // whose saved conversation is on screen
   const [confirmClear, setConfirmClear] = useState(false);
+  const [newsOpen, setNewsOpen] = useState(false);
   const skipScroll = useRef(false);
   const [input, setInput] = useState("");
   const [photo, setPhoto] = useState<string | null>(null); // data URL waiting to be sent
@@ -143,6 +145,7 @@ export function TuahConsole() {
         note: data.fellBack ? "ILMU tidak dapat dihubungi, guna otak luar talian" : undefined,
       }]);
       if (data.tools?.length) reloadMembers();
+      if (data.tools?.includes("get_news")) setNewsOpen(true);
       if (voiceOn) {
         setOrb("speak");
         await speak(data.reply, ilmu, speaker.id);
@@ -210,6 +213,7 @@ export function TuahConsole() {
 
   return (
     <main className="songket mx-auto flex min-h-screen max-w-3xl flex-col px-4 pb-24 pt-4 sm:px-6">
+      {newsOpen && <NewsWall topic={null} onClose={() => setNewsOpen(false)} />}
       <header className="flex items-center justify-between gap-3">
         <div className="flex items-baseline gap-2">
           <h1 className="text-2xl font-extrabold tracking-tight">TUAH</h1>
@@ -323,6 +327,11 @@ export function TuahConsole() {
               {t.note && <p className="mt-1 text-xs text-warn">{t.note}</p>}
             </div>
           </div>
+            )}
+            {t.who === "tuah" && t.tools?.includes("get_news") && (
+              <button onClick={() => setNewsOpen(true)} className="-mt-1 self-start rounded-full border border-holo/40 px-3 py-1.5 font-mono text-xs text-holo hover:bg-holo/10">
+                ▦ Buka paparan berita
+              </button>
             )}
           </Fragment>
         ))}
